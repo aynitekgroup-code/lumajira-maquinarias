@@ -40,6 +40,7 @@
     <div class="card"><div class="label">Muestras perdidas</div><div class="number" id="missed">—</div><div class="detail">En la última ventana</div></div>
   </div>
   <div class="card chart"><div class="label">Historial de la sesión · amperios sin calibrar</div><canvas id="chart" aria-label="Gráfico de corriente de la sesión"></canvas><div class="detail">La gráfica muestra hasta 100 lecturas de esta sesión; el guardado requiere acceso y conexión.</div></div>
+  <div class="card chart"><div class="label">Última lectura guardada en Supabase</div><p id="cloud-reading" class="detail">Inicia sesión en administración para consultar el historial guardado.</p></div>
   <p class="foot">Conecta el ESP32 con un cable USB de datos y selecciona su puerto (por ejemplo, COM5). Cierra cualquier monitor serial que lo esté utilizando. Una página web no puede acceder al USB sin tu autorización.</p>
 </main>
 <script type="module">
@@ -57,12 +58,23 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
       const config = await response.json();
       db = createClient(config.url, config.anonKey);
       const result = await db.auth.getSession(); session = result.data.session;
-      db.auth.onAuthStateChange((_event, next) => { session = next; updateStorage(); });
+      db.auth.onAuthStateChange((_event, next) => { session = next; updateStorage(); setTimeout(loadLastReading, 0); });
       updateStorage();
+      await loadLastReading();
     } catch (_) { storage.textContent = 'No se pudo preparar Supabase; las lecturas no se guardan.'; }
   }
   function updateStorage() {
     storage.textContent = session ? `Sesión activa. Pendientes: ${pending.length}. Descartadas: ${dropped}.` : 'Sin sesión: las lecturas no se guardan. Inicia sesión en administración.';
+  }
+  async function loadLastReading() {
+    if (!db || !session) { $('cloud-reading').textContent = 'Inicia sesión en administración para consultar el historial guardado.'; return; }
+    try {
+      const { data, error } = await db.from('sensor_telemetry').select('recorded_at,rms_a_unverified,adc_rail_warning,missed_samples').order('recorded_at', { ascending: false }).limit(1);
+      if (error) throw error;
+      if (!data.length) { $('cloud-reading').textContent = 'Aún no hay lecturas guardadas.'; return; }
+      const last = data[0];
+      $('cloud-reading').textContent = `${Number(last.rms_a_unverified).toFixed(2)} A sin calibrar · ${new Date(last.recorded_at).toLocaleString()} · ${last.adc_rail_warning ? 'Aviso ADC' : 'Sin aviso ADC'} · ${last.missed_samples} muestras perdidas`;
+    } catch (_) { $('cloud-reading').textContent = 'No se pudo consultar el historial. Revisa la sesión y los permisos de Supabase.'; }
   }
   async function flush() {
     if (!db || !session || saving || !pending.length) return;
@@ -73,6 +85,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
       if (error) throw error;
       pending.splice(0, batch.length);
       storage.textContent = `Guardado en Supabase. Pendientes: ${pending.length}. Descartadas: ${dropped}.`;
+      await loadLastReading();
     } catch (_) { storage.textContent = `Error al guardar. Pendientes en memoria: ${pending.length}; descartadas: ${dropped}. Revisa la tabla, permisos y conexión.`; }
     finally { saving = false; }
   }
