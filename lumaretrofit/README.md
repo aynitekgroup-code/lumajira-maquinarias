@@ -49,6 +49,21 @@ consecutivas, no simultáneas. El factor 30 A/V es nominal, no una calibración.
 para decisiones de seguridad hasta validar con una referencia y diferentes
 cargas. No se afirma detección de ciclos ni estados a partir de esta medición.
 
+## Guardado en Supabase
+
+El administrador del proyecto debe ejecutar `supabase/sensor_telemetry.sql`
+en el editor SQL de Supabase y configurar en Vercel `REACT_APP_SUPABASE_URL`
+y `REACT_APP_SUPABASE_ANON_KEY`. No usar una service role key como clave pública.
+Iniciar sesión en `/admin`, volver a `/sensor` en el mismo navegador y conectar
+la placa. Se envían lotes cada cinco segundos con fecha del navegador, métricas
+de calidad y marca explícita de no calibrado. RLS limita lectura e inserción al
+correo administrador configurado en el SQL.
+
+Sin sesión no se guardan lecturas. Los lotes pendientes están solo en memoria:
+si se cierra o recarga la página se pierden; ante una desconexión prolongada se
+descartan nuevos datos al alcanzar 3000 pendientes y el contador lo indica.
+Esta fase requiere página abierta, USB y conexión: no hay envío autónomo Wi-Fi.
+
 ## Próximas fases
 
 Validar circuito y temporización con instrumentación, contrastar RMS con un

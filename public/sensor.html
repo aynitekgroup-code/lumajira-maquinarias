@@ -29,23 +29,55 @@
   <header><a class="brand" href="/">LUMACONTROL</a><a href="/">← Volver al inicio</a></header>
   <p class="eyebrow">LUMARETROFIT MINI / MODO LOCAL</p>
   <h1>Sensor de corriente<span style="color:#c1ff70">.</span></h1>
-  <p class="subtitle">Visualiza por USB la señal enviada por tu ESP32. Los datos permanecen en este navegador y no se guardan en la nube.</p>
+  <p class="subtitle">Visualiza por USB la señal de tu ESP32 y guarda las lecturas en Supabase con la cuenta administradora.</p>
   <div class="warning"><strong>Lecturas experimentales, no calibradas.</strong> Se han observado avisos de saturación y muestras perdidas. No utilices estos valores para decisiones de seguridad, consumo eléctrico o diagnóstico de maquinaria. Abrir el puerto puede reiniciar el ESP32: asegúrate de que no controle cargas.</div>
   <div class="actions"><button id="connect">Conectar sensor por USB</button><button class="secondary" id="disconnect" disabled>Desconectar</button></div>
   <div class="status" id="status" role="status" aria-live="polite">Desconectado · Usa Chrome o Edge en computadora.</div>
+  <div class="card"><div class="label">Almacenamiento privado</div><p class="detail">Inicia sesión en el panel de administración en este mismo navegador para guardar los datos.</p><a href="/admin" style="color:#c1ff70">Abrir panel de administración ↗</a><p id="storage" class="detail" role="status">Comprobando Supabase…</p></div>
   <div class="grid">
     <div class="card"><div class="label">Corriente RMS estimada</div><div class="number" id="current">— <span>A</span></div><div class="detail">Valor no calibrado · señal medida por el ESP32</div></div>
     <div class="card"><div class="label">Aviso ADC</div><div class="number" id="adc">—</div><div class="detail">Posible señal fuera de rango</div></div>
     <div class="card"><div class="label">Muestras perdidas</div><div class="number" id="missed">—</div><div class="detail">En la última ventana</div></div>
   </div>
-  <div class="card chart"><div class="label">Historial de la sesión · amperios sin calibrar</div><canvas id="chart" aria-label="Gráfico de corriente de la sesión"></canvas><div class="detail">Se conservan hasta 100 lecturas solo mientras esta página está abierta.</div></div>
+  <div class="card chart"><div class="label">Historial de la sesión · amperios sin calibrar</div><canvas id="chart" aria-label="Gráfico de corriente de la sesión"></canvas><div class="detail">La gráfica muestra hasta 100 lecturas de esta sesión; el guardado requiere acceso y conexión.</div></div>
   <p class="foot">Conecta el ESP32 con un cable USB de datos y selecciona su puerto (por ejemplo, COM5). Cierra cualquier monitor serial que lo esté utilizando. Una página web no puede acceder al USB sin tu autorización.</p>
 </main>
-<script>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
 (() => {
   const $ = id => document.getElementById(id);
   const connect = $('connect'), disconnect = $('disconnect'), status = $('status');
   let port = null, reader = null, closing = false, samples = [];
+  let db = null, session = null, pending = [], saving = false, dropped = 0;
+  const storage = $('storage');
+  async function initStorage() {
+    try {
+      const response = await fetch('/api/sensor-config');
+      if (!response.ok) throw new Error('Supabase no está configurado en el servidor.');
+      const config = await response.json();
+      db = createClient(config.url, config.anonKey);
+      const result = await db.auth.getSession(); session = result.data.session;
+      db.auth.onAuthStateChange((_event, next) => { session = next; updateStorage(); });
+      updateStorage();
+    } catch (_) { storage.textContent = 'No se pudo preparar Supabase; las lecturas no se guardan.'; }
+  }
+  function updateStorage() {
+    storage.textContent = session ? `Sesión activa. Pendientes: ${pending.length}. Descartadas: ${dropped}.` : 'Sin sesión: las lecturas no se guardan. Inicia sesión en administración.';
+  }
+  async function flush() {
+    if (!db || !session || saving || !pending.length) return;
+    saving = true;
+    const batch = pending.slice(0, 100);
+    try {
+      const { error } = await db.from('sensor_telemetry').insert(batch);
+      if (error) throw error;
+      pending.splice(0, batch.length);
+      storage.textContent = `Guardado en Supabase. Pendientes: ${pending.length}. Descartadas: ${dropped}.`;
+    } catch (_) { storage.textContent = `Error al guardar. Pendientes en memoria: ${pending.length}; descartadas: ${dropped}. Revisa la tabla, permisos y conexión.`; }
+    finally { saving = false; }
+  }
+  setInterval(flush, 5000);
+  initStorage();
   const canvas = $('chart'), ctx = canvas.getContext('2d');
   function draw() {
     const width = canvas.clientWidth, height = canvas.clientHeight, ratio = window.devicePixelRatio || 1;
@@ -66,6 +98,20 @@
     $('adc').style.color = data.adc_rail_warning ? '#f4bf65' : '#c1ff70';
     $('missed').textContent = Number.isFinite(data.missed_samples) ? data.missed_samples : '—';
     samples.push(data.rms_a_unverified); if (samples.length > 100) samples.shift();
+    if (session && data.rms_a_unverified >= 0 && data.rms_a_unverified <= 10000 &&
+        Number.isInteger(data.missed_samples) && data.missed_samples >= 0 &&
+        typeof data.adc_rail_warning === 'boolean') {
+      if (pending.length >= 3000) { dropped++; }
+      else pending.push({
+        recorded_at: new Date().toISOString(), source: 'usb',
+        rms_a_unverified: data.rms_a_unverified,
+        filtered_a_unverified: Number.isFinite(data.filtered_a_unverified) && data.filtered_a_unverified >= 0 && data.filtered_a_unverified <= 10000 ? data.filtered_a_unverified : null,
+        adc_rail_warning: data.adc_rail_warning, missed_samples: data.missed_samples,
+        uptime_ms: Number.isSafeInteger(data.uptime_ms) && data.uptime_ms >= 0 ? data.uptime_ms : null,
+        samples: Number.isInteger(data.samples) && data.samples > 0 ? data.samples : null,
+        calibrated: false
+      });
+    }
     status.textContent = 'Conectado · Recibiendo datos por USB';
     draw();
   }
