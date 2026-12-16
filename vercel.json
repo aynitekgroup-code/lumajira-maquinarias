@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/privacidad", "destination": "/privacidad.html" },
+    { "source": "/sensor", "destination": "/sensor.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
