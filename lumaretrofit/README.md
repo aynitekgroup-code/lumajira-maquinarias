@@ -49,20 +49,32 @@ consecutivas, no simultáneas. El factor 30 A/V es nominal, no una calibración.
 para decisiones de seguridad hasta validar con una referencia y diferentes
 cargas. No se afirma detección de ciclos ni estados a partir de esta medición.
 
-## Guardado en Supabase
+## Envío Wi‑Fi y guardado en Supabase
 
-El administrador del proyecto debe ejecutar `supabase/sensor_telemetry.sql`
-en el editor SQL de Supabase y configurar en Vercel `REACT_APP_SUPABASE_URL`
-y `REACT_APP_SUPABASE_ANON_KEY`. No usar una service role key como clave pública.
-Iniciar sesión en `/admin`, volver a `/sensor` en el mismo navegador y conectar
-la placa. Se envían lotes cada cinco segundos con fecha del navegador, métricas
-de calidad y marca explícita de no calibrado. RLS limita lectura e inserción al
-correo administrador configurado en el SQL.
+El firmware actual (`firmware/src/main.cpp`) mantiene la salida JSON por USB
+para diagnóstico y, además, envía las lecturas por Wi‑Fi a Supabase cada 4 s en
+lotes de hasta 20 ventanas. La tarea de red corre en el núcleo 0 para no frenar
+la adquisición del núcleo 1. Sigue siendo una fase experimental sin calibrar y
+sin control de actuadores.
 
-Sin sesión no se guardan lecturas. Los lotes pendientes están solo en memoria:
-si se cierra o recarga la página se pierden; ante una desconexión prolongada se
-descartan nuevos datos al alcanzar 3000 pendientes y el contador lo indica.
-Esta fase requiere página abierta, USB y conexión: no hay envío autónomo Wi-Fi.
+Requisitos:
+
+- Red Wi‑Fi de **2,4 GHz** (el ESP32 clásico no ve redes de 5 GHz).
+- `firmware/src/secrets.h` local, excluido de Git, con SSID, contraseña, URL de
+  Supabase, clave pública `sb_publishable_...`, ID del dispositivo, token del
+  dispositivo y certificado raíz TLS. Usar `secrets.example.h` como plantilla;
+  nunca subir `secrets.h` ni el token.
+- Aplicar `supabase/sensor_wifi.sql` en el editor SQL del proyecto
+  Lumajiracontrol. Crea `sensor_devices` (solo guarda el hash SHA‑256 del token),
+  agrega `device_id`, permite `source = 'wifi'` y crea la función
+  `sensor_ingest`, invocable con la clave pública y autenticada por token.
+- Compilar con `pio run` y cargar con `pio run -t upload`. La primera carga
+  reemplaza el firmware anterior y reinicia la placa.
+
+La Plataforma `/sensor` sigue mostrando el modo USB local; las filas Wi‑Fi
+quedan en `sensor_telemetry` con `source = 'wifi'` y `device_id` del equipo.
+El envío usa HTTPS con verificación de certificado y reintenta lotes fallidos
+hasta llenar la cola en memoria (se pierden al reiniciar la placa).
 
 ## Próximas fases
 

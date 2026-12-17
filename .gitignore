@@ -5,3 +5,5 @@ build/
 .env.production
 esp32/.pio/
 esp32/.vscode/
+lumaretrofit/.pio/
+lumaretrofit/firmware/src/secrets.h
