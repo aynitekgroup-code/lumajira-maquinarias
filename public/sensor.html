@@ -40,7 +40,7 @@
     <div class="card"><div class="label">Aviso ADC</div><div class="number" id="adc">—</div><div class="detail">Posible señal fuera de rango</div></div>
     <div class="card"><div class="label">Muestras perdidas</div><div class="number" id="missed">—</div><div class="detail">En la última ventana</div></div>
   </div>
-  <div class="card chart"><div class="label">Historial de la sesión · amperios con compensación experimental</div><canvas id="chart" aria-label="Gráfico de corriente de la sesión"></canvas><div class="detail">La gráfica muestra hasta 100 lecturas de esta sesión. Supabase guarda la lectura original sin compensar.</div></div>
+  <div class="card chart"><div class="label">Historial USB de la sesión · miliamperios (mA) con compensación experimental</div><canvas id="chart" aria-label="Gráfico de corriente de la sesión en miliamperios"></canvas><div id="chart-scale" class="detail">Escala: — mA</div><div class="detail">Hasta 100 lecturas USB de esta sesión. Solo cambia la unidad mostrada: 1 A = 1000 mA. Supabase guarda la lectura original en amperios sin compensar.</div></div>
   <div class="card chart"><div class="label">Última lectura guardada · Wi‑Fi o USB</div><p id="cloud-reading" class="detail">Inicia sesión en administración para consultar el historial guardado.</p><div class="detail">Actualización cada 10 segundos. La fecha indica cuándo se recibió el dato, no garantiza que el sensor siga conectado.</div></div>
   <p class="foot">Conecta el ESP32 con un cable USB de datos y selecciona su puerto (por ejemplo, COM5). Cierra cualquier monitor serial que lo esté utilizando. Una página web no puede acceder al USB sin tu autorización.</p>
 </main>
@@ -138,8 +138,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.strokeStyle = '#2b3a2d'; ctx.lineWidth = 1;
     for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(0, height*i/5); ctx.lineTo(width, height*i/5); ctx.stroke(); }
-    if (samples.length < 2) return;
+    if (!samples.length) { $('chart-scale').textContent = 'Escala: — mA'; return; }
     const max = Math.max(1, ...samples) * 1.1;
+    $('chart-scale').textContent = `Escala vertical: 0–${max.toFixed(1)} mA`;
+    if (samples.length < 2) return;
     ctx.strokeStyle = '#c1ff70'; ctx.lineWidth = 2; ctx.beginPath();
     samples.forEach((v,i) => { const x = i * width / 99, y = height - v / max * (height - 10); if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke();
   }
@@ -161,7 +163,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
     $('adc').textContent = data.adc_rail_warning ? 'Aviso' : 'Sin aviso';
     $('adc').style.color = data.adc_rail_warning ? '#f4bf65' : '#c1ff70';
     $('missed').textContent = Number.isFinite(data.missed_samples) ? data.missed_samples : '—';
-    samples.push(corrected); if (samples.length > 100) samples.shift();
+    samples.push(corrected * 1000); if (samples.length > 100) samples.shift();
     if (session && data.rms_a_unverified >= 0 && data.rms_a_unverified <= 10000 &&
         Number.isInteger(data.missed_samples) && data.missed_samples >= 0 &&
         typeof data.adc_rail_warning === 'boolean') {
