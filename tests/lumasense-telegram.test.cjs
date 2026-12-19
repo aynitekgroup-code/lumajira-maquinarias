@@ -43,6 +43,19 @@ test('offline uses last communication, separately from sample quality', async ()
   assert.equal((await alerts.offline({ deviceId: 'd2', lastSeenAt: 'bad', offlineAfterMs: 30000 })).reason, 'invalid_input');
 });
 
+test('quality alerts require recent data and avoid repeats', async () => {
+  const messages = [];
+  const alerts = setup(async (_url, options) => { messages.push(JSON.parse(options.body).text); return ok(); });
+  const base = { deviceId: 'd1', sample: { ...sample, received_at: sample.recorded_at }, maxAgeMs: 1000 };
+  assert.equal((await alerts.quality(base)).reason, 'no_quality_warning');
+  assert.equal((await alerts.quality({ ...base, sample: { ...base.sample, received_at: '2026-12-17T11:00:00Z', adc_rail_warning: true } })).reason, 'stale_or_invalid_time');
+  assert.equal((await alerts.quality({ ...base, sample: { ...base.sample, adc_rail_warning: true, missed_samples: 532 } })).sent, true);
+  assert.match(messages[0], /calidad de lectura insuficiente/);
+  assert.match(messages[0], /532/);
+  assert.equal((await alerts.quality({ ...base, sample: { ...base.sample, missed_samples: 1 } })).reason, 'cooldown');
+  assert.equal(messages.length, 1);
+});
+
 test('delivery payload is experimental; errors and timeouts do not expose secrets or consume cooldown', async () => {
   let attempts = 0;
   const alerts = setup(async (_url, options) => {

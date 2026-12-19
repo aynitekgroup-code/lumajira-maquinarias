@@ -83,6 +83,23 @@ function createTelegramAlerts({
   }
 
   return {
+    async quality({ deviceId, sample, maxAgeMs }) {
+      if (!validDevice(deviceId)) return { sent: false, reason: 'invalid_input' };
+      const current = now();
+      const received = typeof sample?.received_at === 'string' &&
+        /(?:Z|[+-]\d\d:\d\d)$/i.test(sample.received_at) ? Date.parse(sample.received_at) : NaN;
+      if (!Number.isFinite(current) || !Number.isFinite(received) || received > current ||
+          !Number.isFinite(maxAgeMs) || maxAgeMs <= 0 || current - received > maxAgeMs) {
+        return { sent: false, reason: 'stale_or_invalid_time' };
+      }
+      const adcInvalid = sample.adc_rail_warning !== false;
+      const lostInvalid = !Number.isSafeInteger(sample.missed_samples) || sample.missed_samples < 0;
+      const missed = lostInvalid ? 'desconocidas' : String(sample.missed_samples);
+      if (!adcInvalid && !lostInvalid && sample.missed_samples === 0) {
+        return { sent: false, reason: 'no_quality_warning' };
+      }
+      return send(`${deviceId}:quality`, `SENSOR: ${deviceId}, calidad de lectura insuficiente. ADC: ${adcInvalid ? 'aviso o estado desconocido' : 'sin aviso'}; muestras perdidas: ${missed}. No interpretar la corriente como confiable; no es un diagnóstico.`);
+    },
     async offline({ deviceId, lastSeenAt, offlineAfterMs }) {
       const current = now();
       const lastSeen = typeof lastSeenAt === 'string' &&

@@ -15,6 +15,7 @@ test('consulta solo el dispositivo y no activa alerta de corriente por defecto',
     ...config,
     alerts: {
       offline: async value => { calls.push(value); return { sent: false, reason: 'online' }; },
+      quality: async () => ({ sent: false, reason: 'no_quality_warning' }),
       current: async () => { throw new Error('current debe estar deshabilitada'); },
     },
     fetchImpl: async url => {

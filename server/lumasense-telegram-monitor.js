@@ -30,11 +30,12 @@ async function checkOnce({ url, anonKey, userToken, deviceId, alerts, offlineAft
   if (!Array.isArray(rows) || !rows.length) return { status: 'no_readings' };
   const latest = rows[0];
   const offline = await alerts.offline({ deviceId, lastSeenAt: latest.received_at, offlineAfterMs });
+  const quality = await alerts.quality({ deviceId, sample: latest, maxAgeMs: offlineAfterMs });
   let current = { sent: false, reason: 'disabled' };
   if (thresholdA !== undefined) {
     current = await alerts.current({ deviceId, sample: latest, thresholdA, maxAgeMs: offlineAfterMs });
   }
-  return { status: 'checked', offline, current };
+  return { status: 'checked', offline, quality, current };
 }
 
 async function run() {
@@ -53,7 +54,7 @@ async function run() {
   for (;;) {
     try {
       const result = await checkOnce({ url, anonKey, userToken, deviceId, alerts, offlineAfterMs, thresholdA });
-      console.log(`Monitor experimental: ${result.status}`);
+      console.log(`Monitor experimental: ${result.status}; desconexión=${result.offline?.reason || (result.offline?.sent ? 'enviado' : '—')}; calidad=${result.quality?.reason || (result.quality?.sent ? 'enviado' : '—')}`);
     } catch (error) {
       // Do not expose request URLs, credentials, or network error details.
       console.error(`Monitor experimental: ${error.message}`);
