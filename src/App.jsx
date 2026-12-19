@@ -1,10 +1,12 @@
 import React from 'react';
 import Admin from './Admin';
 import MotorM1 from './lumasense/MotorM1';
+import Almacen from './almacen/Almacen';
 
 export default function App() {
   if (window.location.pathname === '/admin') return <Admin />;
   if (window.location.pathname === '/lumasense' || window.location.pathname === '/lumasense/') return <MotorM1 />;
+  if (window.location.pathname === '/almacen' || window.location.pathname === '/almacen/') return <Almacen />;
   return (
     <div className="site">
       <header className="header"><a className="brand" href="#inicio"><img className="brand-logo" src="/logo.png" alt="LumaControl" /></a><nav aria-label="Navegación principal"><a href="#vision">Visión</a><a href="#soluciones">Soluciones</a><a className="nav-button" href="#contacto">Conversemos <span>↗</span></a></nav></header>
