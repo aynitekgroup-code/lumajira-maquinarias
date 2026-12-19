@@ -22,26 +22,32 @@
     .chart{margin-top:14px}canvas{width:100%;height:230px;display:block;margin-top:16px}
     .foot{font-size:13px;line-height:1.6;color:#95a696;margin-top:22px}
     @media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.grid .card:first-child{grid-column:1/-1}main{padding:22px 18px}.eyebrow{margin-top:38px}}
+    :root{background:#07110d}main{max-width:1250px;padding:24px 34px 70px}header{padding-bottom:20px}header a{font-size:12px}.brand{font-size:15px}.eyebrow{margin-top:38px}.hero{display:flex;justify-content:space-between;align-items:end;gap:24px}.hero h1{margin:12px 0;font-size:clamp(34px,5vw,55px)}.hero-note{color:#9ead9e;font-size:11px;border:1px solid #304433;border-radius:25px;padding:9px 13px;white-space:nowrap}.warning{margin:24px 0;background:#2a2518;border-color:#67542d;font-size:12px}.connection{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:20px 0}.actions{margin:0}.status{margin:0;font-size:12px}.grid{margin-top:18px;grid-template-columns:1.6fr 1fr 1fr}.card{background:#101d16;border-color:#273b2d;border-radius:12px;padding:22px}.number{font-size:clamp(32px,4vw,52px)}.card-primary{background:linear-gradient(135deg,#1b3323,#12241a)}.card-primary .number{color:#ceff96}.chart{margin-top:16px}.chart-head{display:flex;justify-content:space-between;gap:15px;align-items:center}.tag{font-size:10px;letter-spacing:.08em;font-weight:700;color:#a9d87c;background:#213826;border-radius:20px;padding:7px 10px}.two-columns{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.two-columns .card{height:100%}.detail a{color:#c1ff70}.footer-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.footer-grid .card{height:100%}.quality{color:#f4bf65}.chart canvas{height:210px}.card button{padding:10px 13px;font-size:12px}.section-title{font-size:18px;margin:10px 0}.foot{margin-top:28px}.telegram-state{color:#f4d189}.unit-info{font-size:11px;color:#9eb09f}.grid .label{line-height:1.5}.number.small{font-size:clamp(25px,3vw,38px)}
+    @media(max-width:700px){main{padding:20px 16px 50px}.hero{display:block}.hero-note{display:inline-block;margin-top:10px}.two-columns,.footer-grid{grid-template-columns:1fr}.connection{gap:12px}.grid{grid-template-columns:1fr 1fr}.grid .card:first-child{grid-column:1/-1}}
   </style>
 </head>
 <body>
 <main>
   <header><a class="brand" href="/">LUMACONTROL</a><a href="/">← Volver al inicio</a></header>
-  <p class="eyebrow">LUMAPULSE AI V1 / PROTOTIPO EXPERIMENTAL</p>
+  <div class="hero"><div><p class="eyebrow">LUMAPULSE AI V1 / MONITOREO EXPERIMENTAL</p>
   <h1>Sensor de corriente<span style="color:#c1ff70">.</span></h1>
-  <p class="subtitle">Consulta la última lectura guardada por Wi‑Fi o conecta el ESP32 por USB para diagnóstico. Inicia sesión como administrador para acceder a los datos guardados.</p>
+  <p class="subtitle">Visualiza las señales del prototipo y revisa su calidad antes de interpretarlas. La conexión USB puede reiniciar la placa.</p></div><div class="hero-note">✳ &nbsp; PROTOTIPO SIN CALIBRAR</div></div>
   <div class="warning"><strong>Lecturas experimentales, no calibradas.</strong> Se han observado avisos de saturación y muestras perdidas. No utilices estos valores para decisiones de seguridad, consumo eléctrico o diagnóstico de maquinaria. Abrir el puerto puede reiniciar el ESP32: asegúrate de que no controle cargas.</div>
-  <div class="actions"><button id="connect">Conectar sensor por USB</button><button class="secondary" id="disconnect" disabled>Desconectar</button></div>
-  <div class="status" id="status" role="status" aria-live="polite">Desconectado · Usa Chrome o Edge en computadora.</div>
-  <div class="card"><div class="label">Compensación de cero experimental</div><p class="detail">Cierra la pinza sin ningún cable dentro y aléjala de fuentes eléctricas. La compensación puede ocultar corrientes pequeñas; no sirve para comprobar ausencia de tensión.</p><button id="zero" class="secondary" disabled>Calibrar cero (10 segundos)</button> <button id="reset-zero" class="secondary">Quitar compensación</button><p id="zero-status" class="detail" role="status">Sin compensación de cero.</p></div>
-  <div class="card"><div class="label">Almacenamiento privado</div><p class="detail">Inicia sesión en el panel de administración en este mismo navegador para guardar los datos.</p><a href="/admin" style="color:#c1ff70">Abrir panel de administración ↗</a><p id="storage" class="detail" role="status">Comprobando Supabase…</p></div>
+  <div class="connection"><div class="actions"><button id="connect">Conectar sensor por USB ↗</button><button class="secondary" id="disconnect" disabled>Desconectar</button></div>
+  <div class="status" id="status" role="status" aria-live="polite">Desconectado · Usa Chrome o Edge en computadora.</div></div>
   <div class="grid">
-    <div class="card"><div class="label">Corriente RMS estimada · compensación experimental</div><div class="number" id="current">— <span>A</span></div><div class="detail" id="raw-current">Lectura original: —</div><div class="detail">No es una medición calibrada ni una prueba de seguridad.</div></div>
+    <div class="card card-primary"><div class="label">SCT-013 · corriente RMS estimada</div><div class="number" id="current">— <span>A</span></div><div class="detail" id="raw-current">Lectura original: —</div><div class="detail quality" id="quality">Calidad: esperando datos.</div><div class="detail">No es una medición calibrada ni una prueba de seguridad.</div></div>
     <div class="card"><div class="label">Aviso ADC</div><div class="number" id="adc">—</div><div class="detail">Posible señal fuera de rango</div></div>
     <div class="card"><div class="label">Muestras perdidas</div><div class="number" id="missed">—</div><div class="detail">En la última ventana</div></div>
   </div>
-  <div class="card chart"><div class="label">Historial de la sesión · amperios con compensación experimental</div><canvas id="chart" aria-label="Gráfico de corriente de la sesión"></canvas><div class="detail">La gráfica muestra hasta 100 lecturas de esta sesión. Supabase guarda la lectura original sin compensar.</div></div>
-  <div class="card chart"><div class="label">Última lectura guardada · Wi‑Fi o USB</div><p id="cloud-reading" class="detail">Inicia sesión en administración para consultar el historial guardado.</p><div class="detail">Actualización cada 10 segundos. La fecha indica cuándo se recibió el dato, no garantiza que el sensor siga conectado.</div></div>
+  <div class="card chart"><div class="chart-head"><div><div class="label">Tendencia de corriente</div><h2 class="section-title">Historial USB de la sesión</h2></div><span class="tag">mA · EXPERIMENTAL</span></div><canvas id="chart" aria-label="Gráfico de corriente de la sesión en miliamperios"></canvas><div id="chart-scale" class="detail">Escala: — mA</div><div class="detail">Hasta 100 lecturas USB, incluso de calidad inválida. Solo cambia la unidad mostrada: 1 A = 1000 mA. Supabase guarda la lectura original en amperios sin compensar.</div></div>
+  <div class="two-columns">
+    <div class="card"><div class="label">ACS712 · GPIO35</div><h2 class="section-title">Señal del segundo sensor</h2><p id="acs-reading" class="detail">Esperando datos por USB. No se convierte a amperios sin verificar modelo y calibración.</p></div>
+    <div class="card"><div class="label">Alertas · Telegram</div><h2 class="section-title">Monitoreo experimental</h2><p class="detail telegram-state">Estado automático no verificado. Requiere un monitor privado configurado y en ejecución.</p><p class="detail">Los avisos de calidad o desconexión no son diagnósticos. La alerta de corriente está desactivada por defecto.</p></div>
+  </div>
+  <div class="footer-grid"><div class="card"><div class="label">Última lectura guardada · Wi‑Fi o USB</div><p id="cloud-reading" class="detail">Inicia sesión en administración para consultar el historial guardado.</p><div class="detail">Actualización cada 10 segundos. La fecha de recepción no confirma conexión actual.</div></div>
+  <div class="card"><div class="label">Almacenamiento privado</div><p class="detail">Inicia sesión como administrador para consultar o guardar lecturas USB.</p><p class="detail"><a href="/admin">Abrir panel de administración ↗</a></p><p id="storage" class="detail" role="status">Comprobando Supabase…</p></div></div>
+  <div class="card chart"><div class="label">Compensación de cero experimental</div><p class="detail">Cierra la pinza sin ningún cable dentro y aléjala de fuentes eléctricas. La compensación puede ocultar corrientes pequeñas; no sirve para comprobar ausencia de tensión.</p><button id="zero" class="secondary" disabled>Calibrar cero (10 segundos)</button> <button id="reset-zero" class="secondary">Quitar compensación</button><p id="zero-status" class="detail" role="status">Sin compensación de cero.</p></div>
   <p class="foot">Conecta el ESP32 con un cable USB de datos y selecciona su puerto (por ejemplo, COM5). Cierra cualquier monitor serial que lo esté utilizando. Una página web no puede acceder al USB sin tu autorización.</p>
 </main>
 <script type="module">
@@ -138,17 +144,27 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.strokeStyle = '#2b3a2d'; ctx.lineWidth = 1;
     for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(0, height*i/5); ctx.lineTo(width, height*i/5); ctx.stroke(); }
-    if (samples.length < 2) return;
+    if (!samples.length) { $('chart-scale').textContent = 'Escala: — mA'; return; }
     const max = Math.max(1, ...samples) * 1.1;
+    $('chart-scale').textContent = `Escala vertical: 0–${max.toFixed(1)} mA`;
+    if (samples.length < 2) return;
     ctx.strokeStyle = '#c1ff70'; ctx.lineWidth = 2; ctx.beginPath();
     samples.forEach((v,i) => { const x = i * width / 99, y = height - v / max * (height - 10); if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke();
   }
   function onLine(line) {
     let data; try { data = JSON.parse(line); } catch (_) { return; }
+    if (data.type === 'telemetry_acs712') {
+      const mv = Number.isFinite(data.dc_mv_unverified) ? data.dc_mv_unverified.toFixed(1) + ' mV' : '—';
+      const rms = Number.isFinite(data.ac_rms_mv_unverified) ? data.ac_rms_mv_unverified.toFixed(1) + ' mV' : '—';
+      const warning = data.adc_rail_warning === false ? 'Sin aviso ADC' : 'Aviso ADC o calidad desconocida';
+      const missed = Number.isSafeInteger(data.missed_samples) && data.missed_samples >= 0 ? data.missed_samples : '—';
+      $('acs-reading').textContent = `Nivel medio: ${mv} · RMS AC: ${rms} · ${warning} · ${missed} muestras perdidas. No calibrado; no es una lectura en amperios.`;
+      return;
+    }
     if (data.type !== 'telemetry' || !Number.isFinite(data.rms_a_unverified)) return;
     if (data.rms_a_unverified < 0 || data.rms_a_unverified > 10000) return;
     if (zeroCalibration) {
-      if (data.adc_rail_warning !== false) cancelZero('Calibración cancelada: aviso ADC o datos de calidad incompletos.');
+      if (data.adc_rail_warning !== false || !Number.isSafeInteger(data.missed_samples) || data.missed_samples !== 0) cancelZero('Compensación cancelada: aviso ADC, muestras perdidas o calidad incompleta.');
       else {
         zeroCalibration.squares += data.rms_a_unverified ** 2;
         zeroCalibration.count++;
@@ -161,7 +177,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
     $('adc').textContent = data.adc_rail_warning ? 'Aviso' : 'Sin aviso';
     $('adc').style.color = data.adc_rail_warning ? '#f4bf65' : '#c1ff70';
     $('missed').textContent = Number.isFinite(data.missed_samples) ? data.missed_samples : '—';
-    samples.push(corrected); if (samples.length > 100) samples.shift();
+    $('quality').textContent = data.adc_rail_warning === false && data.missed_samples === 0 ? 'Calidad: sin avisos detectados; sigue sin calibrar.' : 'Calidad insuficiente: no interpretar como corriente confiable.';
+    samples.push(corrected * 1000); if (samples.length > 100) samples.shift();
     if (session && data.rms_a_unverified >= 0 && data.rms_a_unverified <= 10000 &&
         Number.isInteger(data.missed_samples) && data.missed_samples >= 0 &&
         typeof data.adc_rail_warning === 'boolean') {
@@ -183,6 +200,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
     if (reader) { try { await reader.cancel(); } catch (_) {} }
     if (port) { try { await port.close(); } catch (_) {} }
     port = null; reader = null; connect.disabled = false; disconnect.disabled = true;
+    $('quality').textContent = 'USB desconectado: se muestran las últimas lecturas, que pueden ser antiguas.';
     if (zeroCalibration) cancelZero('Calibración cancelada: sensor desconectado.');
     $('zero').disabled = true;
   }
