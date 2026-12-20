@@ -3,6 +3,7 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <time.h>
+#include <esp_adc_cal.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <freertos/queue.h>
@@ -12,10 +13,11 @@
 // Experimental acquisition only: this firmware never controls actuators.
 // Wi-Fi credentials and the device token live in secrets.h (excluded from Git).
 constexpr int SENSOR_PIN = 34;
-constexpr int ACS712_PIN = 35;
 constexpr uint32_t SAMPLE_PERIOD_US = 250; // Nominal 4 kHz
 constexpr uint32_t WINDOW_SAMPLES = 800;   // Nominal 200 ms
-constexpr float AMPS_PER_VOLT = 30.0f;     // SCT-013-030 nominal, calibrate
+// Nominal only for an actual 50 A / 1 V RMS voltage-output SCT-013,
+// with one primary turn and no additional signal attenuation.
+constexpr float AMPS_PER_VOLT = 50.0f;     // Verify sensor/circuit and calibrate
 constexpr float FILTER_ALPHA = 0.25f;
 
 constexpr size_t QUEUE_LENGTH = 80;
@@ -33,7 +35,7 @@ struct TelemetrySample {
 };
 
 SignalStats window;
-SignalStats acsWindow;
+esp_adc_cal_characteristics_t adcCharacteristics;
 QueueHandle_t telemetryQueue = nullptr;
 uint32_t nextSampleUs;
 uint32_t windowStartMs;
@@ -166,9 +168,10 @@ void setup() {
   Serial.begin(115200);
   analogReadResolution(12);
   analogSetPinAttenuation(SENSOR_PIN, ADC_11db);
-  analogSetPinAttenuation(ACS712_PIN, ADC_11db);
+  // GPIO34 uses ADC1. ADC characterization does not calibrate the sensor.
+  esp_adc_cal_characterize(ADC_UNIT_1, ADC_ATTEN_DB_12, ADC_WIDTH_BIT_12,
+                           1100, &adcCharacteristics);
   window.reset();
-  acsWindow.reset();
   windowStartMs = millis();
   nextSampleUs = micros();
   telemetryQueue = xQueueCreate(QUEUE_LENGTH, sizeof(TelemetrySample));
@@ -190,18 +193,13 @@ void loop() {
   // Do not manufacture samples to catch up after a delay.
   if (lateness >= SAMPLE_PERIOD_US) {
     window.markLate(lateness / SAMPLE_PERIOD_US);
-    acsWindow.markLate(lateness / SAMPLE_PERIOD_US);
     nextSampleUs = now;
   }
   nextSampleUs += SAMPLE_PERIOD_US;
   const int raw = analogRead(SENSOR_PIN);
-  // Calibrated millivolts where supported by the ESP32 Arduino core.
-  const uint32_t millivolts = analogReadMilliVolts(SENSOR_PIN);
+  // Convert the same raw sample, avoiding a second physical acquisition.
+  const uint32_t millivolts = esp_adc_cal_raw_to_voltage(raw, &adcCharacteristics);
   window.add(raw, millivolts);
-  // Separate sequential conversions; channels are not simultaneous.
-  const int acsRaw = analogRead(ACS712_PIN);
-  const uint32_t acsMillivolts = analogReadMilliVolts(ACS712_PIN);
-  acsWindow.add(acsRaw, acsMillivolts);
 
   if (window.count() < WINDOW_SAMPLES) return;
   const float rms = window.rmsMillivolts() * AMPS_PER_VOLT / 1000.0f;
@@ -222,20 +220,6 @@ void loop() {
       window.rawMin(), window.rawMax(), window.meanMillivolts(), rms, filteredAmps,
       railWarning ? "true" : "false");
 
-  // ACS712 sensitivity, zero offset and input divider are not yet verified.
-  // Report ADC statistics only; AC RMS and DC mean are not current measurements.
-  Serial.printf(
-      "{\"type\":\"telemetry_acs712\",\"source\":\"real\",\"pin\":35,"
-      "\"uptime_ms\":%lu,\"duration_ms\":%lu,\"samples\":%lu,"
-      "\"missed_samples\":%lu,\"raw_min\":%d,\"raw_max\":%d,"
-      "\"dc_mv_unverified\":%.1f,\"ac_rms_mv_unverified\":%.1f,"
-      "\"adc_rail_warning\":%s,\"calibrated\":false}\n",
-      static_cast<unsigned long>(uptimeMs), static_cast<unsigned long>(elapsedMs),
-      static_cast<unsigned long>(acsWindow.count()),
-      static_cast<unsigned long>(acsWindow.missed()), acsWindow.rawMin(),
-      acsWindow.rawMax(), acsWindow.meanMillivolts(), acsWindow.rmsMillivolts(),
-      acsWindow.railWarning() ? "true" : "false");
-
   if (telemetryQueue != nullptr) {
     TelemetrySample sample{uptimeMs, window.count(), window.missed(), rms,
                            filteredAmps, railWarning};
@@ -245,6 +229,5 @@ void loop() {
   }
 
   window.reset();
-  acsWindow.reset();
   windowStartMs = millis();
 }

@@ -16,10 +16,11 @@ firmware instalado.
 
 ## Circuito y límites
 
-Verificar el modelo exacto y su hoja de datos: solo el SCT-013-030 supuesto
-entrega nominalmente 1 V RMS a 30 A e integra carga; otras variantes entregan
-corriente y necesitan acondicionamiento diferente. La polarización de 1,65 V
-no basta por sí sola para garantizar seguridad o precisión. A 30 A sinusoidal,
+La versión preparada supone un SCT-013 de **50 A / 1 V RMS**, tal como aparece
+en el esquema facilitado. Verificar la etiqueta del sensor físico y su hoja de
+datos: otras variantes entregan corriente y necesitan acondicionamiento diferente.
+La polarización de 1,65 V no basta por sí sola para garantizar seguridad o
+precisión. A 50 A sinusoidales,
 1 V RMS implica aproximadamente 1,414 V de pico: la entrada oscilaría entre
 0,236 y 3,064 V antes de tolerancias y transitorios; el rango efectivo y
 linealidad del ADC pueden ser menores. Los avisos por riel no detectan toda
@@ -43,8 +44,11 @@ La salida reporta tiempo transcurrido desde arranque, no fecha real.
 La medición usa una ventana de 800 muestras nominales de 4 kHz, elimina DC
 por varianza, calcula RMS y filtra los valores entre ventanas. Si se retrasan
 muestras se informa `missed_samples`; una ventana con retrasos puede tener
-duración superior a 200 ms. ADC crudo y ADC en milivoltios son lecturas
-consecutivas, no simultáneas. El factor 30 A/V es nominal, no una calibración.
+duración superior a 200 ms. Esta versión propuesta lee solo GPIO34: toma una
+conversión ADC por muestra y convierte ese mismo valor a milivoltios usando
+caracterización del ADC calculada al iniciar. No lee GPIO35. El factor 50 A/V
+solo es nominal para el modelo de 50 A / 1 V RMS sin atenuación adicional y
+con una vuelta primaria; no es una calibración.
 `rms_a_unverified` y el filtrado no deben usarse como datos comerciales ni
 para decisiones de seguridad hasta validar con una referencia y diferentes
 cargas. No se afirma detección de ciclos ni estados a partir de esta medición.

@@ -1,5 +1,10 @@
 # Lectura experimental de dos sensores
 
+**Estado:** este documento describe la versión dual anterior. La versión
+actual preparada de `main.cpp` es exclusivamente SCT-013 de 50 A / 1 V RMS
+supuesto en GPIO34; no adquiere ni emite datos del ACS712. No se ha cargado a
+la placa ni verificado contra un instrumento de referencia.
+
 - GPIO34: SCT-013-030, evento USB `telemetry` y envío Wi-Fi existente.
   Sus amperios son estimaciones sin calibrar.
 - GPIO35: ACS712, evento USB `telemetry_acs712`; solo estadísticas ADC y
