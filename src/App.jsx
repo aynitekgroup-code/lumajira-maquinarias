@@ -1,14 +1,20 @@
 import React from 'react';
 import Admin from './Admin';
+import MotorM1 from './lumasense/MotorM1';
+import Almacen from './almacen/Almacen';
+import './modules-links.css';
 
 export default function App() {
   if (window.location.pathname === '/admin') return <Admin />;
+  if (window.location.pathname === '/lumasense' || window.location.pathname === '/lumasense/') return <MotorM1 />;
+  if (window.location.pathname === '/almacen' || window.location.pathname === '/almacen/') return <Almacen />;
   return (
     <div className="site">
-      <header className="header"><a className="brand" href="#inicio"><img className="brand-logo" src="/logo.png" alt="LumaControl" /></a><nav aria-label="Navegación principal"><a href="#vision">Visión</a><a href="#soluciones">Soluciones</a><a className="nav-button" href="#contacto">Conversemos <span>↗</span></a></nav></header>
+      <header className="header"><a className="brand" href="#inicio"><img className="brand-logo" src="/logo.png" alt="LumaControl" /></a><nav aria-label="Navegación principal"><a href="#modulos">Módulos</a><a href="#vision">Visión</a><a href="#soluciones">Soluciones</a><a className="nav-button" href="#contacto">Conversemos <span>↗</span></a></nav></header>
       <main id="inicio">
         <section className="hero"><div className="hero-copy"><p className="eyebrow"><span /> INTELIGENCIA PARA LA INDUSTRIA</p><h1>La industria del futuro <em>empieza hoy.</em></h1><p className="lead">Transformamos talleres y fábricas tradicionales en operaciones inteligentes, conectadas y preparadas para crecer.</p><div className="actions"><a className="primary" href="#soluciones">Descubre nuestra visión <span>↗</span></a><a className="secondary" href="#vision">Conoce LumaControl <span>↓</span></a></div></div><div className="visual" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="core"><span>✳</span><small>INTELIGENCIA<br/>CONECTADA</small></div><div className="node node-one"><b>01</b><span>OPERACIONES<br/><strong>Conectadas</strong></span><i>↗</i></div><div className="node node-two"><b>02</b><span>PROCESOS<br/><strong>Automatizados</strong></span><i>↗</i></div><div className="node node-three"><b>03</b><span>DECISIONES<br/><strong>Más inteligentes</strong></span><i>↗</i></div><div className="visual-caption">TECNOLOGÍA AL SERVICIO DE LA INDUSTRIA <span>✳</span></div></div></section>
         <div className="ticker"><span>INDUSTRIA CONECTADA</span><b>✳</b><span>AUTOMATIZACIÓN</span><b>✳</b><span>INTELIGENCIA ARTIFICIAL</span><b>✳</b><span>GESTIÓN INTELIGENTE</span></div>
+        <section className="module-links" id="modulos" aria-labelledby="module-links-title"><p className="module-links-eyebrow">✳ &nbsp; EXPLORA LUMACONTROL</p><h2 id="module-links-title">Herramientas para tu operación.</h2><p>Accede al sensor experimental y conoce nuestros módulos en demostración.</p><div className="module-links-grid"><a href="/sensor"><span>SENSOR EXPERIMENTAL</span><strong>Sensor de corriente <b>↗</b></strong><small>Lecturas sin calibrar y calidad de señal</small></a><a href="/almacen"><span>DEMO · DATOS FICTICIOS</span><strong>Inventario <b>↗</b></strong><small>Explora productos y movimientos de prueba</small></a><a href="/lumasense"><span>DEMO · SEÑALES SINTÉTICAS</span><strong>LumaSense Motor M1 <b>↗</b></strong><small>Prototipo ilustrativo; no es diagnóstico</small></a></div></section>
         <section className="vision section" id="vision"><p className="eyebrow"><span /> NUESTRA VISIÓN</p><div><h2>La tecnología debe trabajar <em>para tu industria.</em></h2><p>Creemos en un futuro donde las máquinas, los procesos y las personas trabajan conectados. LumaControl nace para acercar la inteligencia industrial a cada taller y fábrica.</p></div></section>
         <section className="solutions section" id="soluciones">
           <div className="section-heading"><div><p className="eyebrow"><span /> LO QUE NOS MUEVE</p><h2>Una operación.<br/><em>Más posibilidades.</em></h2></div><p>Conectamos el mundo físico y digital con IoT e inteligencia artificial para entender y optimizar cada proceso.</p></div>
