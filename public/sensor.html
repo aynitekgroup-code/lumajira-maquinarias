@@ -194,12 +194,14 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
       });
     }
     status.textContent = 'Conectado · Recibiendo datos por USB';
+    if (window.parent !== window) window.parent.postMessage({type:'lumapulse:sample',sample:data,receivedAt:Date.now()}, window.location.origin);
     draw();
   }
   async function cleanup() {
     if (reader) { try { await reader.cancel(); } catch (_) {} }
     if (port) { try { await port.close(); } catch (_) {} }
     port = null; reader = null; connect.disabled = false; disconnect.disabled = true;
+    if (window.parent !== window) window.parent.postMessage({type:'lumapulse:disconnect'}, window.location.origin);
     $('quality').textContent = 'USB desconectado: se muestran las últimas lecturas, que pueden ser antiguas.';
     if (zeroCalibration) cancelZero('Calibración cancelada: sensor desconectado.');
     $('zero').disabled = true;
@@ -231,6 +233,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
     }
   });
   disconnect.addEventListener('click', async () => { closing = true; if (reader) await reader.cancel(); });
+  window.addEventListener('message', async event => {
+    if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'lumapulse:stop-usb') return;
+    closing = true;
+    if (reader) await reader.cancel();
+  });
   window.addEventListener('resize', draw); draw();
 })();
 </script>
