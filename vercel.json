@@ -1,7 +1,8 @@
 {
   "rewrites": [
     { "source": "/privacidad", "destination": "/privacidad.html" },
-    { "source": "/sensor", "destination": "/sensor.html" },
+    { "source": "/sensor", "destination": "/lumapulse.html" },
+    { "source": "/sensor-usb", "destination": "/sensor.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
