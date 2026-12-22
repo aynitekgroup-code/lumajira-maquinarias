@@ -29,7 +29,7 @@
 <body>
 <main>
   <header><a class="brand" href="/">LUMACONTROL</a><a href="/">← Volver al inicio</a></header>
-  <div class="hero"><div><p class="eyebrow">LUMAPULSE AI V1 / MONITOREO EXPERIMENTAL</p>
+  <div class="hero"><div><p class="eyebrow">LUMAPULSE / MONITOREO EXPERIMENTAL</p>
   <h1>Sensor de corriente<span style="color:#c1ff70">.</span></h1>
   <p class="subtitle">Visualiza las señales del prototipo y revisa su calidad antes de interpretarlas. La conexión USB puede reiniciar la placa.</p></div><div class="hero-note">✳ &nbsp; PROTOTIPO SIN CALIBRAR</div></div>
   <div class="warning"><strong>Lecturas experimentales, no calibradas.</strong> Se han observado avisos de saturación y muestras perdidas. No utilices estos valores para decisiones de seguridad, consumo eléctrico o diagnóstico de maquinaria. Abrir el puerto puede reiniciar el ESP32: asegúrate de que no controle cargas.</div>
@@ -41,7 +41,7 @@
     <div class="card"><div class="label">Muestras perdidas</div><div class="number" id="missed">—</div><div class="detail">En la última ventana</div></div>
   </div>
   <div class="card chart"><div class="chart-head"><div><div class="label">Tendencia de corriente</div><h2 class="section-title">Historial USB de la sesión</h2></div><span class="tag">mA · EXPERIMENTAL</span></div><canvas id="chart" aria-label="Gráfico de corriente de la sesión en miliamperios"></canvas><div id="chart-scale" class="detail">Escala: — mA</div><div class="detail">Hasta 100 lecturas USB, incluso de calidad inválida. Solo cambia la unidad mostrada: 1 A = 1000 mA. Supabase guarda la lectura original en amperios sin compensar.</div></div>
-  <div class="two-columns">
+  <div class="two-columns" style="display:none" aria-hidden="true">
     <div class="card"><div class="label">ACS712 · GPIO35</div><h2 class="section-title">Señal del segundo sensor</h2><p id="acs-reading" class="detail">Esperando datos por USB. No se convierte a amperios sin verificar modelo y calibración.</p></div>
     <div class="card"><div class="label">Alertas · Telegram</div><h2 class="section-title">Monitoreo experimental</h2><p class="detail telegram-state">Estado automático no verificado. Requiere un monitor privado configurado y en ejecución.</p><p class="detail">Los avisos de calidad o desconexión no son diagnósticos. La alerta de corriente está desactivada por defecto.</p></div>
   </div>
