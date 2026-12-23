@@ -34,14 +34,53 @@ struct TelemetrySample {
   bool railWarning;
 };
 
+struct SerialSample {
+  uint32_t uptimeMs;
+  uint32_t durationMs;
+  uint32_t samples;
+  uint32_t missedSamples;
+  int rawMin;
+  int rawMax;
+  float dcMillivolts;
+  float rmsAmps;
+  float filteredAmps;
+  bool railWarning;
+  uint32_t droppedWindows;
+};
+
 SignalStats window;
 esp_adc_cal_characteristics_t adcCharacteristics;
 QueueHandle_t telemetryQueue = nullptr;
+QueueHandle_t serialQueue = nullptr;
 uint32_t nextSampleUs;
 uint32_t windowStartMs;
 float filteredAmps = 0.0f;
 bool hasFiltered = false;
 volatile uint32_t droppedQueueSamples = 0;
+uint32_t droppedSerialWindows = 0;
+
+// Formatting and USB transmission must not block the ADC sampling loop.
+static void serialTask(void* parameter) {
+  (void)parameter;
+  SerialSample sample;
+  for (;;) {
+    if (xQueueReceive(serialQueue, &sample, portMAX_DELAY) != pdTRUE) continue;
+    Serial.printf(
+        "{\"type\":\"telemetry\",\"source\":\"real\",\"uptime_ms\":%lu,"
+        "\"duration_ms\":%lu,\"samples\":%lu,\"missed_samples\":%lu,"
+        "\"raw_min\":%d,\"raw_max\":%d,\"dc_mv\":%.1f,"
+        "\"rms_a_unverified\":%.3f,\"filtered_a_unverified\":%.3f,"
+        "\"adc_rail_warning\":%s,\"calibrated\":false,"
+        "\"serial_dropped_windows\":%lu}\n",
+        static_cast<unsigned long>(sample.uptimeMs),
+        static_cast<unsigned long>(sample.durationMs),
+        static_cast<unsigned long>(sample.samples),
+        static_cast<unsigned long>(sample.missedSamples),
+        sample.rawMin, sample.rawMax, sample.dcMillivolts, sample.rmsAmps,
+        sample.filteredAmps, sample.railWarning ? "true" : "false",
+        static_cast<unsigned long>(sample.droppedWindows));
+  }
+}
 
 static void isoUtc(time_t value, char* out, size_t outSize) {
   struct tm tmUtc;
@@ -178,6 +217,13 @@ void setup() {
   windowStartMs = millis();
   nextSampleUs = micros();
   telemetryQueue = xQueueCreate(QUEUE_LENGTH, sizeof(TelemetrySample));
+  serialQueue = xQueueCreate(32, sizeof(SerialSample));
+  if (serialQueue == nullptr ||
+      xTaskCreatePinnedToCore(serialTask, "lumacontrol_usb", 4096, nullptr,
+                              tskIDLE_PRIORITY, nullptr, 0) != pdPASS) {
+    serialQueue = nullptr;
+    Serial.println("{\"type\":\"error\",\"message\":\"usb_logger_unavailable\"}");
+  }
   if (telemetryQueue != nullptr) {
     // TLS can be CPU intensive. Share core 0 with IDLE0 rather than starving
     // its watchdog while connecting or retrying; acquisition remains on core 1.
@@ -214,16 +260,15 @@ void loop() {
   const bool railWarning = window.railWarning();
   const uint32_t uptimeMs = millis();
 
-  Serial.printf(
-      "{\"type\":\"telemetry\",\"source\":\"real\",\"uptime_ms\":%lu,"
-      "\"duration_ms\":%lu,\"samples\":%lu,\"missed_samples\":%lu,"
-      "\"raw_min\":%d,\"raw_max\":%d,\"dc_mv\":%.1f,"
-      "\"rms_a_unverified\":%.3f,\"filtered_a_unverified\":%.3f,"
-      "\"adc_rail_warning\":%s,\"calibrated\":false}\n",
-      static_cast<unsigned long>(uptimeMs), static_cast<unsigned long>(elapsedMs),
-      static_cast<unsigned long>(window.count()), static_cast<unsigned long>(window.missed()),
-      window.rawMin(), window.rawMax(), window.meanMillivolts(), rms, filteredAmps,
-      railWarning ? "true" : "false");
+  if (serialQueue != nullptr) {
+    SerialSample serialSample{uptimeMs, elapsedMs, window.count(), window.missed(),
+                              window.rawMin(), window.rawMax(),
+                              static_cast<float>(window.meanMillivolts()), rms,
+                              filteredAmps, railWarning, droppedSerialWindows};
+    if (xQueueSend(serialQueue, &serialSample, 0) != pdTRUE) {
+      ++droppedSerialWindows;
+    }
+  }
 
   if (telemetryQueue != nullptr) {
     TelemetrySample sample{uptimeMs, window.count(), window.missed(), rms,
