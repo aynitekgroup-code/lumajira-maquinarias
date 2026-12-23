@@ -3,8 +3,8 @@
 Convertimos corriente eléctrica en inteligencia productiva.
 
 Esta carpeta es independiente de la aplicación existente. Contiene un primer
-firmware de adquisición local; **no es un producto industrial validado**. No
-incluye aún red, base de datos, estados, ciclos ni dashboard.
+firmware de adquisición experimental; **no es un producto industrial validado**.
+Ofrece USB y envío Wi-Fi, pero no clasifica estados ni ciclos de producción.
 
 ## Precaución: placa existente en COM5
 
@@ -56,9 +56,9 @@ cargas. No se afirma detección de ciclos ni estados a partir de esta medición.
 ## Envío Wi‑Fi y guardado en Supabase
 
 El firmware actual (`firmware/src/main.cpp`) mantiene la salida JSON por USB
-para diagnóstico y, además, envía las lecturas por Wi‑Fi a Supabase cada 4 s en
-lotes de hasta 20 ventanas. La tarea de red corre en el núcleo 0 para no frenar
-la adquisición del núcleo 1. Sigue siendo una fase experimental sin calibrar y
+para diagnóstico y, además, agrupa lecturas para enviarlas por Wi‑Fi a Supabase
+en lotes de hasta 60 ventanas. La tarea de red corre en el núcleo 0 para reducir
+la interferencia con la adquisición del núcleo 1. Sigue siendo experimental, sin calibrar y
 sin control de actuadores.
 
 Requisitos:
@@ -75,10 +75,14 @@ Requisitos:
 - Compilar con `pio run` y cargar con `pio run -t upload`. La primera carga
   reemplaza el firmware anterior y reinicia la placa.
 
-La Plataforma `/sensor` sigue mostrando el modo USB local; las filas Wi‑Fi
+La plataforma `/sensor` sigue mostrando el modo USB local; las filas Wi‑Fi
 quedan en `sensor_telemetry` con `source = 'wifi'` y `device_id` del equipo.
 El envío usa HTTPS con verificación de certificado y reintenta lotes fallidos
-hasta llenar la cola en memoria (se pierden al reiniciar la placa).
+hasta llenar la cola de 240 ventanas en memoria (se pierden al reiniciar la
+placa). El contador `dropped` del mensaje Wi-Fi informa las ventanas descartadas
+desde el arranque; `missed_samples` es otro indicador y corresponde al muestreo
+ADC. La red tiene prioridad baja y cede tiempo al sistema para evitar bloquear
+el watchdog, que permanece habilitado.
 
 ## Próximas fases
 

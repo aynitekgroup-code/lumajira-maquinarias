@@ -20,8 +20,8 @@ constexpr uint32_t WINDOW_SAMPLES = 800;   // Nominal 200 ms
 constexpr float AMPS_PER_VOLT = 50.0f;     // Verify sensor/circuit and calibrate
 constexpr float FILTER_ALPHA = 0.25f;
 
-constexpr size_t QUEUE_LENGTH = 80;
-constexpr size_t BATCH_MAX = 20;
+constexpr size_t QUEUE_LENGTH = 240;
+constexpr size_t BATCH_MAX = 60; // Below the server limit of 100 records
 constexpr uint32_t BATCH_PERIOD_MS = 4000;
 constexpr uint32_t RETRY_DELAY_MS = 3000;
 
@@ -58,7 +58,7 @@ static int postBatch(const TelemetrySample* batch, size_t count, time_t nowEpoch
   body += LUMACONTROL_DEVICE_TOKEN;
   body += "\",\"p_batch\":[";
 
-  const uint32_t latestUptime = batch[count - 1].uptimeMs;
+  const uint32_t sendUptime = millis();
   for (size_t i = 0; i < count; ++i) {
     if (i > 0) body += ',';
     body += "{\"uptime_ms\":";
@@ -75,7 +75,7 @@ static int postBatch(const TelemetrySample* batch, size_t count, time_t nowEpoch
     body += batch[i].railWarning ? "true" : "false";
     if (nowEpoch > 0) {
       const time_t recorded = nowEpoch -
-          static_cast<time_t>((latestUptime - batch[i].uptimeMs) / 1000UL);
+          static_cast<time_t>((sendUptime - batch[i].uptimeMs) / 1000UL);
       char iso[24];
       isoUtc(recorded, iso, sizeof(iso));
       body += ",\"recorded_at\":\"";
@@ -161,6 +161,9 @@ static void networkTask(void* parameter) {
           static_cast<unsigned long>(droppedQueueSamples));
       vTaskDelay(pdMS_TO_TICKS(RETRY_DELAY_MS));
     }
+    // A full queue can keep receive/send loops continuously runnable.
+    // Let the idle task run even when the backlog is being drained.
+    vTaskDelay(pdMS_TO_TICKS(20));
   }
 }
 
@@ -176,7 +179,9 @@ void setup() {
   nextSampleUs = micros();
   telemetryQueue = xQueueCreate(QUEUE_LENGTH, sizeof(TelemetrySample));
   if (telemetryQueue != nullptr) {
-    xTaskCreatePinnedToCore(networkTask, "lumacontrol_net", 16384, nullptr, 1,
+    // TLS can be CPU intensive. Share core 0 with IDLE0 rather than starving
+    // its watchdog while connecting or retrying; acquisition remains on core 1.
+    xTaskCreatePinnedToCore(networkTask, "lumacontrol_net", 16384, nullptr, tskIDLE_PRIORITY,
                             nullptr, 0);
   }
   Serial.println("{\"type\":\"boot\",\"source\":\"real\",\"calibrated\":false,"
