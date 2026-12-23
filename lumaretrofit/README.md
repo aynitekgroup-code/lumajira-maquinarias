@@ -84,6 +84,14 @@ desde el arranque; `missed_samples` es otro indicador y corresponde al muestreo
 ADC. La red tiene prioridad baja y cede tiempo al sistema para evitar bloquear
 el watchdog, que permanece habilitado.
 
+La salida USB se genera en una tarea separada con cola de 32 ventanas para no
+bloquear la adquisición ADC. `serial_dropped_windows` cuenta las ventanas que
+no entraron a esa cola y es independiente de `missed_samples` y del descarte
+Wi-Fi. En una prueba puntual de 76 ventanas con el prototipo, el contador de
+muestras perdidas y el de ventanas USB descartadas permanecieron en cero;
+el ADC siguió marcando saturación en todas las ventanas. Esto no valida la
+precisión, la frecuencia real ni la operación prolongada.
+
 ## Próximas fases
 
 Validar circuito y temporización con instrumentación, contrastar RMS con un
