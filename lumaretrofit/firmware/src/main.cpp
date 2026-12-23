@@ -3,6 +3,7 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <time.h>
+#include <esp_adc_cal.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <freertos/queue.h>
@@ -14,11 +15,13 @@
 constexpr int SENSOR_PIN = 34;
 constexpr uint32_t SAMPLE_PERIOD_US = 250; // Nominal 4 kHz
 constexpr uint32_t WINDOW_SAMPLES = 800;   // Nominal 200 ms
-constexpr float AMPS_PER_VOLT = 30.0f;     // SCT-013-030 nominal, calibrate
+// Nominal only for an actual 50 A / 1 V RMS voltage-output SCT-013,
+// with one primary turn and no additional signal attenuation.
+constexpr float AMPS_PER_VOLT = 50.0f;     // Verify sensor/circuit and calibrate
 constexpr float FILTER_ALPHA = 0.25f;
 
-constexpr size_t QUEUE_LENGTH = 80;
-constexpr size_t BATCH_MAX = 20;
+constexpr size_t QUEUE_LENGTH = 240;
+constexpr size_t BATCH_MAX = 60; // Below the server limit of 100 records
 constexpr uint32_t BATCH_PERIOD_MS = 4000;
 constexpr uint32_t RETRY_DELAY_MS = 3000;
 
@@ -32,6 +35,7 @@ struct TelemetrySample {
 };
 
 SignalStats window;
+esp_adc_cal_characteristics_t adcCharacteristics;
 QueueHandle_t telemetryQueue = nullptr;
 uint32_t nextSampleUs;
 uint32_t windowStartMs;
@@ -54,7 +58,7 @@ static int postBatch(const TelemetrySample* batch, size_t count, time_t nowEpoch
   body += LUMACONTROL_DEVICE_TOKEN;
   body += "\",\"p_batch\":[";
 
-  const uint32_t latestUptime = batch[count - 1].uptimeMs;
+  const uint32_t sendUptime = millis();
   for (size_t i = 0; i < count; ++i) {
     if (i > 0) body += ',';
     body += "{\"uptime_ms\":";
@@ -71,7 +75,7 @@ static int postBatch(const TelemetrySample* batch, size_t count, time_t nowEpoch
     body += batch[i].railWarning ? "true" : "false";
     if (nowEpoch > 0) {
       const time_t recorded = nowEpoch -
-          static_cast<time_t>((latestUptime - batch[i].uptimeMs) / 1000UL);
+          static_cast<time_t>((sendUptime - batch[i].uptimeMs) / 1000UL);
       char iso[24];
       isoUtc(recorded, iso, sizeof(iso));
       body += ",\"recorded_at\":\"";
@@ -157,6 +161,9 @@ static void networkTask(void* parameter) {
           static_cast<unsigned long>(droppedQueueSamples));
       vTaskDelay(pdMS_TO_TICKS(RETRY_DELAY_MS));
     }
+    // A full queue can keep receive/send loops continuously runnable.
+    // Let the idle task run even when the backlog is being drained.
+    vTaskDelay(pdMS_TO_TICKS(20));
   }
 }
 
@@ -164,12 +171,17 @@ void setup() {
   Serial.begin(115200);
   analogReadResolution(12);
   analogSetPinAttenuation(SENSOR_PIN, ADC_11db);
+  // GPIO34 uses ADC1. ADC characterization does not calibrate the sensor.
+  esp_adc_cal_characterize(ADC_UNIT_1, ADC_ATTEN_DB_12, ADC_WIDTH_BIT_12,
+                           1100, &adcCharacteristics);
   window.reset();
   windowStartMs = millis();
   nextSampleUs = micros();
   telemetryQueue = xQueueCreate(QUEUE_LENGTH, sizeof(TelemetrySample));
   if (telemetryQueue != nullptr) {
-    xTaskCreatePinnedToCore(networkTask, "lumacontrol_net", 16384, nullptr, 1,
+    // TLS can be CPU intensive. Share core 0 with IDLE0 rather than starving
+    // its watchdog while connecting or retrying; acquisition remains on core 1.
+    xTaskCreatePinnedToCore(networkTask, "lumacontrol_net", 16384, nullptr, tskIDLE_PRIORITY,
                             nullptr, 0);
   }
   Serial.println("{\"type\":\"boot\",\"source\":\"real\",\"calibrated\":false,"
@@ -190,8 +202,8 @@ void loop() {
   }
   nextSampleUs += SAMPLE_PERIOD_US;
   const int raw = analogRead(SENSOR_PIN);
-  // Calibrated millivolts where supported by the ESP32 Arduino core.
-  const uint32_t millivolts = analogReadMilliVolts(SENSOR_PIN);
+  // Convert the same raw sample, avoiding a second physical acquisition.
+  const uint32_t millivolts = esp_adc_cal_raw_to_voltage(raw, &adcCharacteristics);
   window.add(raw, millivolts);
 
   if (window.count() < WINDOW_SAMPLES) return;

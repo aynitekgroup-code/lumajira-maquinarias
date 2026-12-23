@@ -3,8 +3,8 @@
 Convertimos corriente eléctrica en inteligencia productiva.
 
 Esta carpeta es independiente de la aplicación existente. Contiene un primer
-firmware de adquisición local; **no es un producto industrial validado**. No
-incluye aún red, base de datos, estados, ciclos ni dashboard.
+firmware de adquisición experimental; **no es un producto industrial validado**.
+Ofrece USB y envío Wi-Fi, pero no clasifica estados ni ciclos de producción.
 
 ## Precaución: placa existente en COM5
 
@@ -16,10 +16,11 @@ firmware instalado.
 
 ## Circuito y límites
 
-Verificar el modelo exacto y su hoja de datos: solo el SCT-013-030 supuesto
-entrega nominalmente 1 V RMS a 30 A e integra carga; otras variantes entregan
-corriente y necesitan acondicionamiento diferente. La polarización de 1,65 V
-no basta por sí sola para garantizar seguridad o precisión. A 30 A sinusoidal,
+La versión preparada supone un SCT-013 de **50 A / 1 V RMS**, tal como aparece
+en el esquema facilitado. Verificar la etiqueta del sensor físico y su hoja de
+datos: otras variantes entregan corriente y necesitan acondicionamiento diferente.
+La polarización de 1,65 V no basta por sí sola para garantizar seguridad o
+precisión. A 50 A sinusoidales,
 1 V RMS implica aproximadamente 1,414 V de pico: la entrada oscilaría entre
 0,236 y 3,064 V antes de tolerancias y transitorios; el rango efectivo y
 linealidad del ADC pueden ser menores. Los avisos por riel no detectan toda
@@ -43,8 +44,11 @@ La salida reporta tiempo transcurrido desde arranque, no fecha real.
 La medición usa una ventana de 800 muestras nominales de 4 kHz, elimina DC
 por varianza, calcula RMS y filtra los valores entre ventanas. Si se retrasan
 muestras se informa `missed_samples`; una ventana con retrasos puede tener
-duración superior a 200 ms. ADC crudo y ADC en milivoltios son lecturas
-consecutivas, no simultáneas. El factor 30 A/V es nominal, no una calibración.
+duración superior a 200 ms. Esta versión propuesta lee solo GPIO34: toma una
+conversión ADC por muestra y convierte ese mismo valor a milivoltios usando
+caracterización del ADC calculada al iniciar. No lee GPIO35. El factor 50 A/V
+solo es nominal para el modelo de 50 A / 1 V RMS sin atenuación adicional y
+con una vuelta primaria; no es una calibración.
 `rms_a_unverified` y el filtrado no deben usarse como datos comerciales ni
 para decisiones de seguridad hasta validar con una referencia y diferentes
 cargas. No se afirma detección de ciclos ni estados a partir de esta medición.
@@ -52,9 +56,9 @@ cargas. No se afirma detección de ciclos ni estados a partir de esta medición.
 ## Envío Wi‑Fi y guardado en Supabase
 
 El firmware actual (`firmware/src/main.cpp`) mantiene la salida JSON por USB
-para diagnóstico y, además, envía las lecturas por Wi‑Fi a Supabase cada 4 s en
-lotes de hasta 20 ventanas. La tarea de red corre en el núcleo 0 para no frenar
-la adquisición del núcleo 1. Sigue siendo una fase experimental sin calibrar y
+para diagnóstico y, además, agrupa lecturas para enviarlas por Wi‑Fi a Supabase
+en lotes de hasta 60 ventanas. La tarea de red corre en el núcleo 0 para reducir
+la interferencia con la adquisición del núcleo 1. Sigue siendo experimental, sin calibrar y
 sin control de actuadores.
 
 Requisitos:
@@ -71,10 +75,14 @@ Requisitos:
 - Compilar con `pio run` y cargar con `pio run -t upload`. La primera carga
   reemplaza el firmware anterior y reinicia la placa.
 
-La Plataforma `/sensor` sigue mostrando el modo USB local; las filas Wi‑Fi
+La plataforma `/sensor` sigue mostrando el modo USB local; las filas Wi‑Fi
 quedan en `sensor_telemetry` con `source = 'wifi'` y `device_id` del equipo.
 El envío usa HTTPS con verificación de certificado y reintenta lotes fallidos
-hasta llenar la cola en memoria (se pierden al reiniciar la placa).
+hasta llenar la cola de 240 ventanas en memoria (se pierden al reiniciar la
+placa). El contador `dropped` del mensaje Wi-Fi informa las ventanas descartadas
+desde el arranque; `missed_samples` es otro indicador y corresponde al muestreo
+ADC. La red tiene prioridad baja y cede tiempo al sistema para evitar bloquear
+el watchdog, que permanece habilitado.
 
 ## Próximas fases
 
