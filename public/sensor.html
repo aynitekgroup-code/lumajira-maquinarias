@@ -47,9 +47,29 @@
   </div>
   <div class="footer-grid"><div class="card"><div class="label">Última lectura guardada · Wi‑Fi o USB</div><p id="cloud-reading" class="detail">Inicia sesión en administración para consultar el historial guardado.</p><div class="detail">Actualización cada 10 segundos. La fecha de recepción no confirma conexión actual.</div></div>
   <div class="card"><div class="label">Almacenamiento privado</div><p class="detail">Inicia sesión como administrador para consultar o guardar lecturas USB.</p><p class="detail"><a href="/admin">Abrir panel de administración ↗</a></p><p id="storage" class="detail" role="status">Comprobando Supabase…</p></div></div>
+  <section class="card chart" aria-labelledby="pilot-title">
+    <div class="label">PILOTO · OBSERVACIONES DEL OPERADOR</div>
+    <h2 id="pilot-title" class="section-title">Conoce la actividad de una máquina</h2>
+    <p class="detail">Registra tres pruebas: máquina apagada, encendida en espera y trabajando. Estas etiquetas las introduces tú; el sensor no detecta automáticamente el estado.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin:18px 0;align-items:end">
+      <label class="detail">Nombre de la máquina<br><input id="pilot-machine" maxlength="80" placeholder="Ej. Inyectora 1" style="background:#0a160f;color:#edf5eb;border:1px solid #3b4e3d;border-radius:5px;padding:10px;margin-top:6px"></label>
+      <label class="detail">Origen de las lecturas<br><select id="pilot-source" style="background:#0a160f;color:#edf5eb;border:1px solid #3b4e3d;border-radius:5px;padding:10px;margin-top:6px"><option value="wifi">Wi‑Fi · lumaretrofit-01</option><option value="usb">USB · navegador</option></select></label>
+    </div>
+    <div class="actions">
+      <button class="secondary" data-pilot-state="apagada" disabled>Iniciar apagada</button>
+      <button class="secondary" data-pilot-state="espera" disabled>Iniciar espera</button>
+      <button class="secondary" data-pilot-state="trabajando" disabled>Iniciar trabajando</button>
+      <button id="pilot-stop" disabled>Finalizar y guardar</button>
+      <button id="pilot-refresh" class="secondary" disabled>Actualizar resultados</button>
+    </div>
+    <p id="pilot-status" class="detail" role="status">Inicia sesión como administrador para registrar las pruebas.</p>
+    <p class="detail">Las horas dependen del reloj del navegador y del dispositivo. El envío Wi‑Fi llega por lotes: actualiza los resultados después de terminar. No cambies el estado físico de la máquina desde esta página.</p>
+    <div id="pilot-results" class="detail" aria-live="polite"></div>
+  </section>
   <div class="card chart"><div class="label">Compensación de cero experimental</div><p class="detail">Cierra la pinza sin ningún cable dentro y aléjala de fuentes eléctricas. La compensación puede ocultar corrientes pequeñas; no sirve para comprobar ausencia de tensión.</p><button id="zero" class="secondary" disabled>Calibrar cero (10 segundos)</button> <button id="reset-zero" class="secondary">Quitar compensación</button><p id="zero-status" class="detail" role="status">Sin compensación de cero.</p></div>
   <p class="foot">Conecta el ESP32 con un cable USB de datos y selecciona su puerto (por ejemplo, COM5). Cierra cualquier monitor serial que lo esté utilizando. Una página web no puede acceder al USB sin tu autorización.</p>
 </main>
+<script src="/pilot-utils.js"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
 (() => {
@@ -94,6 +114,90 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
   showZero();
   let db = null, session = null, pending = [], saving = false, dropped = 0;
   const storage = $('storage');
+  let pilotActive = null, pilotSaving = false, pilotLoading = false;
+  const pilotNames = { apagada: 'Apagada', espera: 'Encendida en espera', trabajando: 'Trabajando' };
+  const pilotButtons = [...document.querySelectorAll('[data-pilot-state]')];
+  function updatePilotButtons() {
+    pilotButtons.forEach(button => { button.disabled = !session || !!pilotActive || pilotSaving; });
+    $('pilot-stop').disabled = !pilotActive || !session || pilotSaving;
+    $('pilot-refresh').disabled = !session || pilotLoading;
+    $('pilot-machine').disabled = !!pilotActive;
+    $('pilot-source').disabled = !!pilotActive;
+  }
+  function pilotMessage(message) { $('pilot-status').textContent = message; }
+  pilotButtons.forEach(button => button.addEventListener('click', () => {
+    if (!session || pilotActive) return;
+    const machine = $('pilot-machine').value.trim();
+    if (!machine) { pilotMessage('Escribe el nombre de la máquina antes de iniciar.'); return; }
+    pilotActive = { machine, state: button.dataset.pilotState, source: $('pilot-source').value, started: Date.now() };
+    pilotMessage(`Registrando «${pilotNames[pilotActive.state]}» desde ${new Date(pilotActive.started).toLocaleTimeString()}. Pulsa «Finalizar y guardar» al terminar.`);
+    updatePilotButtons();
+  }));
+  $('pilot-stop').addEventListener('click', async () => {
+    if (!pilotActive || !session || !db || pilotSaving) return;
+    const ended = Date.now();
+    if (ended <= pilotActive.started || ended - pilotActive.started > 86400000) {
+      pilotMessage('El periodo no es válido o supera 24 horas. Revisa el reloj del equipo.');
+      return;
+    }
+    pilotSaving = true; updatePilotButtons();
+    try {
+      const { error } = await db.from('sensor_pilot_observations').insert({
+        machine_name: pilotActive.machine, observed_state: pilotActive.state,
+        source: pilotActive.source, started_at: new Date(pilotActive.started).toISOString(),
+        ended_at: new Date(ended).toISOString()
+      });
+      if (error) throw error;
+      pilotActive = null;
+      pilotMessage('Observación guardada. Si faltan lecturas Wi‑Fi, espera al próximo lote y actualiza.');
+      await loadPilot();
+    } catch (_) {
+      pilotMessage('No se pudo guardar. La prueba sigue abierta en esta página; revisa la sesión y la conexión.');
+    } finally { pilotSaving = false; updatePilotButtons(); }
+  });
+  async function loadPilot() {
+    if (!db || !session || pilotLoading) return;
+    pilotLoading = true; updatePilotButtons();
+    const results = $('pilot-results'); results.textContent = 'Consultando observaciones…';
+    try {
+      const { data: observations, error } = await db.from('sensor_pilot_observations')
+        .select('id,machine_name,observed_state,source,started_at,ended_at')
+        .order('created_at', { ascending: false }).limit(6);
+      if (error) throw error;
+      results.textContent = '';
+      if (!observations.length) { results.textContent = 'Aún no hay pruebas guardadas.'; return; }
+      for (const observation of observations) {
+        let query = db.from('sensor_telemetry')
+          .select('rms_a_unverified,adc_rail_warning,missed_samples,calibrated')
+          .eq('source', observation.source).gte('recorded_at', observation.started_at)
+          .lte('recorded_at', observation.ended_at).order('recorded_at', { ascending: true }).limit(500);
+        if (observation.source === 'wifi') query = query.eq('device_id', 'lumaretrofit-01');
+        const { data, error: readingError } = await query;
+        const block = document.createElement('div');
+        block.style.cssText = 'border-top:1px solid #2b3a2d;margin-top:14px;padding-top:12px';
+        const title = document.createElement('strong');
+        title.textContent = `${observation.machine_name} · ${pilotNames[observation.observed_state] || 'Estado desconocido'} · ${observation.source.toUpperCase()}`;
+        const details = document.createElement('p');
+        details.className = 'detail';
+        if (readingError) details.textContent = 'No se pudieron consultar las lecturas de esta prueba.';
+        else {
+          const summary = window.LumaPilot.summarize(data || []);
+          const period = `${new Date(observation.started_at).toLocaleString()} – ${new Date(observation.ended_at).toLocaleString()}`;
+          details.textContent = summary.count
+            ? `${period} · ${summary.count}${summary.count >= 500 ? ' (máximo mostrado; resultado parcial)' : ''} lecturas · original: mín. ${summary.min.toFixed(2)}, prom. ${summary.mean.toFixed(2)}, máx. ${summary.max.toFixed(2)} A · ${summary.flagged} con calidad insuficiente o sin calibrar. No es una clasificación automática.`
+            : `${period} · Sin lecturas asociadas todavía. Comprueba el origen y actualiza después del envío.`;
+        }
+        block.append(title, details); results.append(block);
+      }
+    } catch (_) { results.textContent = 'No se pudo consultar el piloto. Verifica la sesión, la conexión y la tabla en Supabase.'; }
+    finally { pilotLoading = false; updatePilotButtons(); }
+  }
+  $('pilot-refresh').addEventListener('click', loadPilot);
+  window.addEventListener('beforeunload', event => {
+    if (!pilotActive) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
   async function initStorage() {
     try {
       const response = await fetch('/api/sensor-config');
@@ -101,9 +205,17 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
       const config = await response.json();
       db = createClient(config.url, config.anonKey);
       const result = await db.auth.getSession(); session = result.data.session;
-      db.auth.onAuthStateChange((_event, next) => { session = next; updateStorage(); setTimeout(loadLastReading, 0); });
+      db.auth.onAuthStateChange((_event, next) => {
+        session = next; updateStorage(); updatePilotButtons();
+        if (!next) { $('pilot-results').textContent = ''; pilotMessage('Inicia sesión para registrar y consultar las pruebas.'); }
+        else if (!pilotActive) pilotMessage('Sesión iniciada. Escribe el nombre de la máquina y elige el estado observado.');
+        setTimeout(() => { loadLastReading(); loadPilot(); }, 0);
+      });
       updateStorage();
+      updatePilotButtons();
+      if (session && !pilotActive) pilotMessage('Sesión iniciada. Escribe el nombre de la máquina y elige el estado observado.');
       await loadLastReading();
+      await loadPilot();
     } catch (_) { storage.textContent = 'No se pudo preparar Supabase; las lecturas no se guardan.'; }
   }
   function updateStorage() {
