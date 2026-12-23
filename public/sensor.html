@@ -74,8 +74,8 @@
     <div class="card"><div class="label">ACS712 · GPIO35</div><h2 class="section-title">Señal del segundo sensor</h2><p id="acs-reading" class="detail">Esperando datos por USB. No se convierte a amperios sin verificar modelo y calibración.</p></div>
     <div class="card"><div class="label">Alertas · Telegram</div><h2 class="section-title">Monitoreo experimental</h2><p class="detail telegram-state">Estado automático no verificado. Requiere un monitor privado configurado y en ejecución.</p><p class="detail">Los avisos de calidad o desconexión no son diagnósticos. La alerta de corriente está desactivada por defecto.</p></div>
   </div>
-  <div class="footer-grid"><div class="card"><div class="label">Almacenamiento privado</div><p class="detail">Inicia sesión como administrador para consultar o guardar lecturas USB.</p><p class="detail"><a href="/admin">Abrir panel de administración ↗</a></p><p id="storage" class="detail" role="status">Comprobando Supabase…</p></div></div>
-  <section class="card chart" aria-labelledby="pilot-title">
+  <div class="footer-grid" style="display:none" aria-hidden="true"><div class="card"><div class="label">Almacenamiento privado</div><p class="detail">Inicia sesión como administrador para consultar o guardar lecturas USB.</p><p class="detail"><a href="/admin">Abrir panel de administración ↗</a></p><p id="storage" class="detail" role="status">Comprobando Supabase…</p></div></div>
+  <section id="pilot-section" class="card chart" aria-labelledby="pilot-title" hidden>
     <div class="label">PILOTO · OBSERVACIONES DEL OPERADOR</div>
     <h2 id="pilot-title" class="section-title">Conoce la actividad de una máquina</h2>
     <p class="detail">Registra tres pruebas: máquina apagada, encendida en espera y trabajando. Estas etiquetas las introduces tú; el sensor no detecta automáticamente el estado.</p>
@@ -248,7 +248,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
     } finally { pilotSaving = false; updatePilotButtons(); }
   });
   async function loadPilot() {
-    if (!db || !session || pilotLoading) return;
+    if ($('pilot-section').hidden || !db || !session || pilotLoading) return;
     pilotLoading = true; updatePilotButtons();
     const results = $('pilot-results'); results.textContent = 'Consultando observaciones…';
     try {
