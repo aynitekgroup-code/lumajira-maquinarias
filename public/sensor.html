@@ -24,6 +24,7 @@
     @media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.grid .card:first-child{grid-column:1/-1}main{padding:22px 18px}.eyebrow{margin-top:38px}}
     :root{background:#07110d}main{max-width:1250px;padding:24px 34px 70px}header{padding-bottom:20px}header a{font-size:12px}.brand{font-size:15px}.eyebrow{margin-top:38px}.hero{display:flex;justify-content:space-between;align-items:end;gap:24px}.hero h1{margin:12px 0;font-size:clamp(34px,5vw,55px)}.hero-note{color:#9ead9e;font-size:11px;border:1px solid #304433;border-radius:25px;padding:9px 13px;white-space:nowrap}.warning{margin:24px 0;background:#2a2518;border-color:#67542d;font-size:12px}.connection{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:20px 0}.actions{margin:0}.status{margin:0;font-size:12px}.grid{margin-top:18px;grid-template-columns:1.6fr 1fr 1fr}.card{background:#101d16;border-color:#273b2d;border-radius:12px;padding:22px}.number{font-size:clamp(32px,4vw,52px)}.card-primary{background:linear-gradient(135deg,#1b3323,#12241a)}.card-primary .number{color:#ceff96}.chart{margin-top:16px}.chart-head{display:flex;justify-content:space-between;gap:15px;align-items:center}.tag{font-size:10px;letter-spacing:.08em;font-weight:700;color:#a9d87c;background:#213826;border-radius:20px;padding:7px 10px}.two-columns{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.two-columns .card{height:100%}.detail a{color:#c1ff70}.footer-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.footer-grid .card{height:100%}.quality{color:#f4bf65}.chart canvas{height:210px}.card button{padding:10px 13px;font-size:12px}.section-title{font-size:18px;margin:10px 0}.foot{margin-top:28px}.telegram-state{color:#f4d189}.unit-info{font-size:11px;color:#9eb09f}.grid .label{line-height:1.5}.number.small{font-size:clamp(25px,3vw,38px)}
     @media(max-width:700px){main{padding:20px 16px 50px}.hero{display:block}.hero-note{display:inline-block;margin-top:10px}.two-columns,.footer-grid{grid-template-columns:1fr}.connection{gap:12px}.grid{grid-template-columns:1fr 1fr}.grid .card:first-child{grid-column:1/-1}}
+    .overview{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin:18px 0}.overview .card{height:100%}.overview .number{font-size:clamp(27px,3.5vw,43px);overflow-wrap:anywhere}.overview .detail{margin-top:12px}.simple-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.simple-actions a{color:#c1ff70;text-decoration:none;font-size:12px;font-weight:700}.advanced{margin-top:18px;border:1px solid #2b3a2d;border-radius:12px;background:#0c1811}.advanced>summary{padding:20px 22px;cursor:pointer;font-weight:700;color:#dcebd8;list-style:none}.advanced>summary::-webkit-details-marker{display:none}.advanced>summary:after{content:'+';float:right;color:#b9f772;font-size:20px}.advanced[open]>summary:after{content:'−'}.advanced-content{padding:0 16px 20px}.advanced .grid{margin-top:16px}.advanced .connection{margin:16px 0}.advanced .card{background:#122019}.advanced .card-primary{background:#172b1e}.warning{margin-bottom:16px}@media(max-width:700px){.overview{grid-template-columns:1fr}.overview .number{font-size:28px}}
   </style>
 </head>
 <body>
@@ -31,18 +32,34 @@
   <header><a class="brand" href="/">LUMACONTROL</a><a href="/">← Volver al inicio</a></header>
   <div class="hero"><div><p class="eyebrow">LUMAPULSE / MONITOREO EXPERIMENTAL</p>
   <h1>Sensor de corriente<span style="color:#c1ff70">.</span></h1>
-  <p class="subtitle">Visualiza las señales del prototipo y revisa su calidad antes de interpretarlas. La conexión USB puede reiniciar la placa.</p></div><div class="hero-note">✳ &nbsp; PROTOTIPO SIN CALIBRAR</div></div>
+  <p class="subtitle">Consulta la actividad y la última lectura de tu sensor.</p></div><div class="hero-note">✳ &nbsp; PROTOTIPO SIN CALIBRAR</div></div>
   <div class="warning"><strong>Lecturas experimentales, no calibradas.</strong> Se han observado avisos de saturación y muestras perdidas. No utilices estos valores para decisiones de seguridad, consumo eléctrico o diagnóstico de maquinaria. Abrir el puerto puede reiniciar el ESP32: asegúrate de que no controle cargas.</div>
+  <div class="overview">
   <section class="card card-primary" aria-labelledby="activity-title">
     <div class="label">ESTADO DE ACTIVIDAD · REVISIÓN CADA 2 MINUTOS</div>
     <h2 id="activity-title" class="section-title">¿Hay actividad eléctrica?</h2>
     <div id="activity-state" class="number" role="status">SIN CLASIFICAR</div>
     <p id="activity-detail" class="detail">Inicia sesión para consultar las lecturas. Se necesita un umbral y una señal validados para esta máquina.</p>
+    <div class="simple-actions"><button id="activity-refresh" class="secondary" disabled>Actualizar ahora</button></div>
+    <p class="detail">Actividad estimada: no confirma por sí sola si toda la máquina está encendida. Se revisa mientras la página está abierta.</p>
+  </section>
+  <section class="card" aria-labelledby="latest-title">
+    <div class="label">SENSOR DE CORRIENTE</div><h2 id="latest-title" class="section-title">Última lectura guardada</h2>
+    <p id="cloud-reading" class="detail">Inicia sesión en administración para consultar el historial guardado.</p>
+    <p class="detail">Wi‑Fi o USB · la fecha de recepción no confirma conexión actual.</p>
+    <div class="simple-actions"><a href="/admin">Iniciar sesión ↗</a></div>
+  </section>
+  </div>
+  <div class="card chart"><div class="chart-head"><div><div class="label">Tendencia de corriente</div><h2 class="section-title">Lecturas por USB</h2></div><span class="tag">mA · EXPERIMENTAL</span></div><canvas id="chart" aria-label="Gráfico de corriente de la sesión en miliamperios"></canvas><div id="chart-scale" class="detail">Escala: — mA</div><div class="detail">La gráfica muestra la sesión USB; las lecturas Wi‑Fi se consultan en «Última lectura guardada». Los datos pueden ser de calidad insuficiente.</div></div>
+  <details class="advanced">
+    <summary>Opciones técnicas y pruebas</summary>
+    <div class="advanced-content">
+    <section class="card" aria-labelledby="settings-title">
+    <h2 id="settings-title" class="section-title">Configuración de actividad</h2>
     <div style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-top:15px">
       <label class="detail">Origen<br><select id="activity-source" style="background:#0a160f;color:#edf5eb;border:1px solid #3b4e3d;border-radius:5px;padding:10px;margin-top:6px"><option value="wifi">Wi‑Fi · lumaretrofit-01</option><option value="usb">USB · navegador</option></select></label>
       <label class="detail">Umbral validado (A)<br><input type="number" min="0.001" max="10000" step="0.001" id="activity-threshold" placeholder="Sin configurar" style="background:#0a160f;color:#edf5eb;border:1px solid #3b4e3d;border-radius:5px;padding:10px;margin-top:6px;width:150px"></label>
       <button id="activity-save" class="secondary">Guardar umbral</button>
-      <button id="activity-refresh" class="secondary" disabled>Actualizar ahora</button>
     </div>
     <p class="detail" style="margin-top:12px">Un umbral debe validarse con pruebas de máquina apagada y encendida. La corriente de un conductor no confirma por sí sola el estado de toda la máquina. Este indicador solo se actualiza mientras la página está abierta.</p>
   </section>
@@ -53,13 +70,11 @@
     <div class="card"><div class="label">Aviso ADC</div><div class="number" id="adc">—</div><div class="detail">Posible señal fuera de rango</div></div>
     <div class="card"><div class="label">Muestras perdidas</div><div class="number" id="missed">—</div><div class="detail">En la última ventana</div></div>
   </div>
-  <div class="card chart"><div class="chart-head"><div><div class="label">Tendencia de corriente</div><h2 class="section-title">Historial USB de la sesión</h2></div><span class="tag">mA · EXPERIMENTAL</span></div><canvas id="chart" aria-label="Gráfico de corriente de la sesión en miliamperios"></canvas><div id="chart-scale" class="detail">Escala: — mA</div><div class="detail">Hasta 100 lecturas USB, incluso de calidad inválida. Solo cambia la unidad mostrada: 1 A = 1000 mA. Supabase guarda la lectura original en amperios sin compensar.</div></div>
   <div class="two-columns" style="display:none" aria-hidden="true">
     <div class="card"><div class="label">ACS712 · GPIO35</div><h2 class="section-title">Señal del segundo sensor</h2><p id="acs-reading" class="detail">Esperando datos por USB. No se convierte a amperios sin verificar modelo y calibración.</p></div>
     <div class="card"><div class="label">Alertas · Telegram</div><h2 class="section-title">Monitoreo experimental</h2><p class="detail telegram-state">Estado automático no verificado. Requiere un monitor privado configurado y en ejecución.</p><p class="detail">Los avisos de calidad o desconexión no son diagnósticos. La alerta de corriente está desactivada por defecto.</p></div>
   </div>
-  <div class="footer-grid"><div class="card"><div class="label">Última lectura guardada · Wi‑Fi o USB</div><p id="cloud-reading" class="detail">Inicia sesión en administración para consultar el historial guardado.</p><div class="detail">Actualización cada 10 segundos. La fecha de recepción no confirma conexión actual.</div></div>
-  <div class="card"><div class="label">Almacenamiento privado</div><p class="detail">Inicia sesión como administrador para consultar o guardar lecturas USB.</p><p class="detail"><a href="/admin">Abrir panel de administración ↗</a></p><p id="storage" class="detail" role="status">Comprobando Supabase…</p></div></div>
+  <div class="footer-grid"><div class="card"><div class="label">Almacenamiento privado</div><p class="detail">Inicia sesión como administrador para consultar o guardar lecturas USB.</p><p class="detail"><a href="/admin">Abrir panel de administración ↗</a></p><p id="storage" class="detail" role="status">Comprobando Supabase…</p></div></div>
   <section class="card chart" aria-labelledby="pilot-title">
     <div class="label">PILOTO · OBSERVACIONES DEL OPERADOR</div>
     <h2 id="pilot-title" class="section-title">Conoce la actividad de una máquina</h2>
@@ -81,6 +96,8 @@
   </section>
   <div class="card chart"><div class="label">Compensación de cero experimental</div><p class="detail">Cierra la pinza sin ningún cable dentro y aléjala de fuentes eléctricas. La compensación puede ocultar corrientes pequeñas; no sirve para comprobar ausencia de tensión.</p><button id="zero" class="secondary" disabled>Calibrar cero (10 segundos)</button> <button id="reset-zero" class="secondary">Quitar compensación</button><p id="zero-status" class="detail" role="status">Sin compensación de cero.</p></div>
   <p class="foot">Conecta el ESP32 con un cable USB de datos y selecciona su puerto (por ejemplo, COM5). Cierra cualquier monitor serial que lo esté utilizando. Una página web no puede acceder al USB sin tu autorización.</p>
+    </div>
+  </details>
 </main>
 <script src="/pilot-utils.js"></script>
 <script type="module">
