@@ -33,6 +33,19 @@
   <h1>Sensor de corriente<span style="color:#c1ff70">.</span></h1>
   <p class="subtitle">Visualiza las señales del prototipo y revisa su calidad antes de interpretarlas. La conexión USB puede reiniciar la placa.</p></div><div class="hero-note">✳ &nbsp; PROTOTIPO SIN CALIBRAR</div></div>
   <div class="warning"><strong>Lecturas experimentales, no calibradas.</strong> Se han observado avisos de saturación y muestras perdidas. No utilices estos valores para decisiones de seguridad, consumo eléctrico o diagnóstico de maquinaria. Abrir el puerto puede reiniciar el ESP32: asegúrate de que no controle cargas.</div>
+  <section class="card card-primary" aria-labelledby="activity-title">
+    <div class="label">ESTADO DE ACTIVIDAD · REVISIÓN CADA 2 MINUTOS</div>
+    <h2 id="activity-title" class="section-title">¿Hay actividad eléctrica?</h2>
+    <div id="activity-state" class="number" role="status">SIN CLASIFICAR</div>
+    <p id="activity-detail" class="detail">Inicia sesión para consultar las lecturas. Se necesita un umbral y una señal validados para esta máquina.</p>
+    <div style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-top:15px">
+      <label class="detail">Origen<br><select id="activity-source" style="background:#0a160f;color:#edf5eb;border:1px solid #3b4e3d;border-radius:5px;padding:10px;margin-top:6px"><option value="wifi">Wi‑Fi · lumaretrofit-01</option><option value="usb">USB · navegador</option></select></label>
+      <label class="detail">Umbral validado (A)<br><input type="number" min="0.001" max="10000" step="0.001" id="activity-threshold" placeholder="Sin configurar" style="background:#0a160f;color:#edf5eb;border:1px solid #3b4e3d;border-radius:5px;padding:10px;margin-top:6px;width:150px"></label>
+      <button id="activity-save" class="secondary">Guardar umbral</button>
+      <button id="activity-refresh" class="secondary" disabled>Actualizar ahora</button>
+    </div>
+    <p class="detail" style="margin-top:12px">Un umbral debe validarse con pruebas de máquina apagada y encendida. La corriente de un conductor no confirma por sí sola el estado de toda la máquina. Este indicador solo se actualiza mientras la página está abierta.</p>
+  </section>
   <div class="connection"><div class="actions"><button id="connect">Conectar sensor por USB ↗</button><button class="secondary" id="disconnect" disabled>Desconectar</button></div>
   <div class="status" id="status" role="status" aria-live="polite">Desconectado · Usa Chrome o Edge en computadora.</div></div>
   <div class="grid">
@@ -114,6 +127,68 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
   showZero();
   let db = null, session = null, pending = [], saving = false, dropped = 0;
   const storage = $('storage');
+  let activityLoading = false, activityRefreshPending = false, activityGeneration = 0;
+  const thresholdKey = 'lumapulse_activity_threshold_v1';
+  try {
+    const stored = localStorage.getItem(thresholdKey);
+    if (stored !== null && Number.isFinite(Number(stored)) && Number(stored) > 0 && Number(stored) <= 10000)
+      $('activity-threshold').value = stored;
+  } catch (_) {}
+  function clearActivity(message) {
+    $('activity-state').textContent = 'SIN CLASIFICAR';
+    $('activity-state').style.color = '#e7c67f';
+    $('activity-detail').textContent = message;
+  }
+  async function refreshActivity() {
+    if (activityLoading) { activityRefreshPending = true; return; }
+    if (!db || !session) { clearActivity('Inicia sesión como administrador para consultar los datos guardados.'); return; }
+    const value = $('activity-threshold').value.trim();
+    const threshold = value ? Number(value) : null;
+    const source = $('activity-source').value;
+    const generation = ++activityGeneration;
+    const userId = session.user.id;
+    activityLoading = true; $('activity-refresh').disabled = true;
+    try {
+      const now = Date.now();
+      let query = db.from('sensor_telemetry')
+        .select('recorded_at,rms_a_unverified,adc_rail_warning,missed_samples,calibrated')
+        .eq('source', source).gte('recorded_at', new Date(now - 120000).toISOString())
+        .lte('recorded_at', new Date(now).toISOString()).order('recorded_at', { ascending: true }).limit(1000);
+      if (source === 'wifi') query = query.eq('device_id', 'lumaretrofit-01');
+      const { data, error } = await query;
+      if (generation !== activityGeneration || !session || session.user.id !== userId ||
+          $('activity-source').value !== source) return;
+      if (error) throw error;
+      const result = window.LumaPilot.classifyActivity(data || [], threshold, now);
+      const checked = new Date(now).toLocaleTimeString();
+      if (result.status === 'unknown') clearActivity(`${result.reason} Revisado: ${checked}.`);
+      else {
+        $('activity-state').textContent = result.status === 'active' ? 'ACTIVIDAD DETECTADA' : 'SIN ACTIVIDAD DETECTADA';
+        $('activity-state').style.color = result.status === 'active' ? '#c1ff70' : '#e7c67f';
+        $('activity-detail').textContent = `Estimación eléctrica, no confirma encendido o apagado. Promedio: ${result.mean.toFixed(2)} A · ${result.count} lecturas · revisado: ${checked}.`;
+      }
+    } catch (_) { clearActivity('No se pudieron consultar los datos. Revisa tu sesión y conexión.'); }
+    finally {
+      activityLoading = false; $('activity-refresh').disabled = !session;
+      if (activityRefreshPending) { activityRefreshPending = false; setTimeout(refreshActivity, 0); }
+    }
+  }
+  $('activity-save').addEventListener('click', () => {
+    const value = Number($('activity-threshold').value);
+    if (!Number.isFinite(value) || value <= 0 || value > 10000) { clearActivity('Ingresa un umbral validado mayor que cero.'); return; }
+    try { localStorage.setItem(thresholdKey, String(value)); } catch (_) {}
+    activityGeneration++;
+    clearActivity('Umbral guardado en este navegador. Consultando datos recientes…');
+    refreshActivity();
+  });
+  $('activity-source').addEventListener('change', () => {
+    activityGeneration++;
+    clearActivity('Origen cambiado. Consultando datos recientes…');
+    refreshActivity();
+  });
+  $('activity-refresh').addEventListener('click', refreshActivity);
+  setInterval(refreshActivity, 120000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshActivity(); });
   let pilotActive = null, pilotSaving = false, pilotLoading = false;
   const pilotNames = { apagada: 'Apagada', espera: 'Encendida en espera', trabajando: 'Trabajando' };
   const pilotButtons = [...document.querySelectorAll('[data-pilot-state]')];
@@ -207,15 +282,18 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4';
       const result = await db.auth.getSession(); session = result.data.session;
       db.auth.onAuthStateChange((_event, next) => {
         session = next; updateStorage(); updatePilotButtons();
-        if (!next) { $('pilot-results').textContent = ''; pilotMessage('Inicia sesión para registrar y consultar las pruebas.'); }
+        $('activity-refresh').disabled = !next;
+        if (!next) { activityGeneration++; clearActivity('Inicia sesión como administrador para consultar los datos guardados.'); $('pilot-results').textContent = ''; pilotMessage('Inicia sesión para registrar y consultar las pruebas.'); }
         else if (!pilotActive) pilotMessage('Sesión iniciada. Escribe el nombre de la máquina y elige el estado observado.');
-        setTimeout(() => { loadLastReading(); loadPilot(); }, 0);
+        setTimeout(() => { loadLastReading(); loadPilot(); refreshActivity(); }, 0);
       });
       updateStorage();
       updatePilotButtons();
+      $('activity-refresh').disabled = !session;
       if (session && !pilotActive) pilotMessage('Sesión iniciada. Escribe el nombre de la máquina y elige el estado observado.');
       await loadLastReading();
       await loadPilot();
+      await refreshActivity();
     } catch (_) { storage.textContent = 'No se pudo preparar Supabase; las lecturas no se guardan.'; }
   }
   function updateStorage() {

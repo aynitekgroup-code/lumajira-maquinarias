@@ -24,3 +24,13 @@ Una prueba abierta está solo en memoria del navegador hasta finalizarla;
 cerrar la página puede perderla. La medición física, la clasificación de
 estados, los avisos de cambios y la operación con Wi-Fi deben validarse por
 separado antes de ofrecer el sistema como instrumento industrial.
+
+El indicador de actividad revisa los últimos dos minutos mientras la página
+permanece abierta. Requiere un umbral positivo definido para la máquina,
+al menos 10 lecturas, cobertura de 90 segundos y una lectura de los últimos
+30 segundos. Rechaza saturación, pérdidas, datos sin calibrar, intervalos sin
+datos de más de 30 segundos y consultas que alcanzan su límite de 1000 registros.
+El resultado es actividad eléctrica estimada, no confirma por sí mismo si toda
+la máquina está encendida. El umbral queda solo en el navegador. Con el firmware
+actual, que marca `calibrated: false`, permanecerá «SIN CLASIFICAR» hasta que
+exista una calibración real y un mecanismo validado para reflejarla.
